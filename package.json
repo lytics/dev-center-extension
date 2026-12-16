@@ -27,7 +27,6 @@
   },
   "type": "module",
   "dependencies": {
-    "@crxjs/vite-plugin": "^2.2.0",
     "@emotion/react": "^11.11.3",
     "@emotion/styled": "^11.11.0",
     "@mui/icons-material": "^5.15.2",
@@ -44,12 +43,12 @@
     "react-json-tree": "^0.18.0",
     "react-json-view": "^1.21.3",
     "react-router-dom": "^6.22.3",
-    "react-server-dom-webpack": "^0.0.1",
     "webextension-polyfill": "0.10.0"
   },
   "devDependencies": {
     "@commitlint/cli": "18.2.0",
     "@commitlint/config-conventional": "18.1.0",
+    "@crxjs/vite-plugin": "^3.0.0",
     "@rollup/plugin-typescript": "11.1.5",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "14.0.0",
