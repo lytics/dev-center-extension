@@ -150,6 +150,7 @@ export const appContent = {
   // AudienceMembership Component
   audienceMembership: {
     title: 'Audience Membership',
+    emptyText: 'No audiences available for this profile.',
   },
 
   // Attributes Component

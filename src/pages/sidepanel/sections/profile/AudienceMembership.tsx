@@ -38,6 +38,11 @@ const AudienceChipsContainer = styled(Stack)(() => ({
   alignItems: 'center',
 }));
 
+const EmptyText = styled(Typography)(() => ({
+  fontSize: appColors.common.fontSize.small,
+  color: appColors.neutral[600],
+}));
+
 const StyledChip = styled(Chip)(() => ({
   backgroundColor: appColors.common.colors.accentLight,
   borderRadius: '6.25rem',
@@ -65,11 +70,15 @@ export const AudienceMembership = ({
     <Container>
       <TitleText>{textContent.title}</TitleText>
 
-      <AudienceChipsContainer>
-        {audiences.map((audience, index) => (
-          <StyledChip key={index} label={audience} aria-label={`${audience} audience`} />
-        ))}
-      </AudienceChipsContainer>
+      {audiences.length > 0 ? (
+        <AudienceChipsContainer>
+          {audiences.map((audience, index) => (
+            <StyledChip key={index} label={audience} aria-label={`${audience} audience`} />
+          ))}
+        </AudienceChipsContainer>
+      ) : (
+        <EmptyText>{textContent.emptyText}</EmptyText>
+      )}
     </Container>
   );
 };

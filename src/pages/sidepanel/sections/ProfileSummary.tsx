@@ -33,9 +33,7 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
 
   useEffect(() => {
     // total attributes available
-    if (profile?.data?.user) {
-      setTotalAttributes(Object.keys(profile.data.user).length);
-    }
+    setTotalAttributes(profile?.data?.user ? Object.keys(profile.data.user).length : 0);
 
     // populate content (for Interests component)
     if (profile?.data?.user?.lytics_content) {
@@ -92,6 +90,11 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
     return attributes.length > 0 ? attributes[0] : 'Unknown';
   }, [profile?.data?.user]);
 
+  const audiences = useMemo<string[]>(() => {
+    const segments = profile?.data?.user?.segments;
+    return Array.isArray(segments) ? segments : [];
+  }, [profile?.data?.user?.segments]);
+
   const interestsArray = useMemo(() => {
     const lyticsContent = profile?.data?.user?.lytics_content;
     if (!lyticsContent || typeof lyticsContent !== 'object') return [];
@@ -112,20 +115,15 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
         gap: '0.75rem',
         overflow: 'auto',
       }}>
-      {/* NEW: Profile Header Component */}
+      {/* Profile completeness is not passed: profiles have no completeness data to show. */}
       <ProfileHeader
         lyticsId={profile?.data?.user?._id || 'Unknown'}
         lastUid={profile?.data?.user?._uid || profile?.data?._uid || 'Unknown'}
-        completeness={78}
       />
 
-      <AudienceMembership
-        audiences={
-          profile?.data?.user?.segments || ['anonymous_profiles', 'smt_new', 'all', 'orc_experience_24bd33fc6ab8...']
-        }
-      />
+      <AudienceMembership audiences={audiences} />
 
-      <Attributes count={totalAttributes || 46} />
+      <Attributes count={totalAttributes} />
 
       {scores.length > 0 && (
         <BehaviorMetrics
