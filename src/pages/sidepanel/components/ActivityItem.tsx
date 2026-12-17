@@ -3,7 +3,11 @@ import { Accordion, AccordionDetails, AccordionSummary, Chip, Stack, Typography 
 import { ExpandMore } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
 import TreeDisplay from '@root/src/pages/sidepanel/components/TreeDisplay';
-import { formatLastActivity } from '@root/src/pages/sidepanel/utils/tagActivityHelpers';
+import {
+  formatLastActivity,
+  getEventPayload,
+  getEventSummary,
+} from '@root/src/pages/sidepanel/utils/tagActivityHelpers';
 import { appColors } from '@root/src/theme/palette';
 import { EventModel, EventType } from '@root/src/shared/models/eventModel';
 
@@ -19,6 +23,16 @@ const StyledAccordion = styled(Accordion)(() => ({
   '&.MuiAccordion-root::before': {
     background: appColors.neutral[500],
   },
+  // Let the summary shrink so a long event label is cut off instead of pushing out the expand arrow.
+  '& .MuiAccordionSummary-content': {
+    minWidth: 0,
+  },
+}));
+
+const StyledSummary = styled(Stack)(({ theme }) => ({
+  width: '100%',
+  minWidth: 0,
+  gap: theme.spacing(0.5),
 }));
 
 const StyledSummaryRow = styled(Stack)(({ theme }) => ({
@@ -27,6 +41,16 @@ const StyledSummaryRow = styled(Stack)(({ theme }) => ({
   alignItems: 'center',
   width: '100%',
   gap: theme.spacing(2),
+}));
+
+// Event name and page path of a collect event, so similar rows can be told apart without expanding them.
+const StyledEventLabel = styled(Typography)(() => ({
+  fontFamily: appColors.common.fontFamilyMono,
+  fontSize: appColors.common.fontSize.small,
+  color: appColors.neutral[600],
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
 }));
 
 const StyledChip = styled(Chip)(() => ({
@@ -61,15 +85,23 @@ const StyledDescription = styled(Typography)(({ theme }) => ({
  */
 export const ActivityItem = ({ event }: ActivityItemProps): JSX.Element => {
   const id = useId();
-  const payload = event.type === 'collect-data' ? event.queryParamObj || event.parsedBodyDataObj : undefined;
+  const payload = getEventPayload(event);
+  const label = getEventSummary(event);
 
   return (
     <StyledAccordion disableGutters TransitionProps={accordionTransitionProps}>
       <AccordionSummary expandIcon={<ExpandMore />} aria-controls={`${id}-content`} id={`${id}-header`}>
-        <StyledSummaryRow>
-          <StyledChip size="small" variant="outlined" label={EventType[event.type] ?? event.type} />
-          <StyledTime variant="body2">{formatLastActivity(event.ts)}</StyledTime>
-        </StyledSummaryRow>
+        <StyledSummary>
+          <StyledSummaryRow>
+            <StyledChip size="small" variant="outlined" label={EventType[event.type] ?? event.type} />
+            <StyledTime variant="body2">{formatLastActivity(event.ts)}</StyledTime>
+          </StyledSummaryRow>
+          {label && (
+            <StyledEventLabel variant="body2" title={label}>
+              {label}
+            </StyledEventLabel>
+          )}
+        </StyledSummary>
       </AccordionSummary>
       <AccordionDetails id={`${id}-content`} aria-labelledby={`${id}-header`}>
         <StyledDetails>

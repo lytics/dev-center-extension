@@ -71,3 +71,54 @@ export const withActivityKeys = (events: EventModel[]): { key: string; event: Ev
     return { key: count === 0 ? base : `${base}-${count}`, event };
   });
 };
+
+/**
+ * Returns the data a collect event sent, or undefined for other events or an empty payload.
+ * jstag sends collect data as a form-encoded POST body (parsedBodyDataObj); older or image-based
+ * sends put it in the query string (queryParamObj). The parser fills both, often with an empty object,
+ * so they are merged rather than picked with `||`.
+ * @param event - The tag activity event
+ * @returns The collected key/value data, or undefined
+ */
+export const getEventPayload = (event: EventModel): Record<string, unknown> | undefined => {
+  if (event.type !== 'collect-data') {
+    return undefined;
+  }
+
+  const payload = { ...(event.queryParamObj ?? {}), ...(event.parsedBodyDataObj ?? {}) };
+  return Object.keys(payload).length > 0 ? payload : undefined;
+};
+
+/**
+ * Turns the page URL jstag sends (usually without a protocol) into its path, e.g. "/products/widget".
+ */
+const getPagePath = (url: unknown): string | undefined => {
+  if (typeof url !== 'string' || url.length === 0) {
+    return undefined;
+  }
+
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? url : `https://${url}`).pathname;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * A short label that tells collect events apart: the event name (`_e`, or `event`) and the page path,
+ * e.g. "pv · /products/widget". Undefined when the payload has neither.
+ * @param event - The tag activity event
+ * @returns The label, or undefined
+ */
+export const getEventSummary = (event: EventModel): string | undefined => {
+  const payload = getEventPayload(event);
+  if (!payload) {
+    return undefined;
+  }
+
+  const rawName = payload._e ?? payload.event;
+  const name = typeof rawName === 'string' && rawName.length > 0 ? rawName : undefined;
+  const parts = [name, getPagePath(payload.url)].filter(Boolean);
+
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+};

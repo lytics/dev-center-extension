@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   formatLastActivity,
+  getEventPayload,
+  getEventSummary,
   getLastActivityTimestamp,
   getRecentActivity,
   withActivityKeys,
@@ -117,6 +119,66 @@ describe('tagActivityHelpers', () => {
         '1000-collect-data-1',
         '1000-load-profile',
       ]);
+    });
+  });
+
+  describe('getEventPayload', () => {
+    it('uses the POST body when the query string is empty, as jstag sends it', () => {
+      const event: EventModel = {
+        ts: 1,
+        type: 'collect-data',
+        queryParamObj: {},
+        parsedBodyDataObj: { _e: 'pv', url: 'shop.example.com/' },
+      };
+
+      expect(getEventPayload(event)).toEqual({ _e: 'pv', url: 'shop.example.com/' });
+    });
+
+    it('merges query string and body data', () => {
+      const event: EventModel = {
+        ts: 1,
+        type: 'collect-data',
+        queryParamObj: { _e: 'pv' },
+        parsedBodyDataObj: { url: 'shop.example.com/' },
+      };
+
+      expect(getEventPayload(event)).toEqual({ _e: 'pv', url: 'shop.example.com/' });
+    });
+
+    it('returns undefined for an empty payload or a non-collect event', () => {
+      expect(
+        getEventPayload({ ts: 1, type: 'collect-data', queryParamObj: {}, parsedBodyDataObj: {} }),
+      ).toBeUndefined();
+      expect(getEventPayload({ ts: 1, type: 'load-js-tag', queryParamObj: { a: '1' } })).toBeUndefined();
+    });
+  });
+
+  describe('getEventSummary', () => {
+    const collect = (data: Record<string, string>): EventModel => ({
+      ts: 1,
+      type: 'collect-data',
+      queryParamObj: {},
+      parsedBodyDataObj: data,
+    });
+
+    it('combines the event name and the page path', () => {
+      expect(getEventSummary(collect({ _e: 'pv', url: 'shop.example.com/products/widget?utm_source=x' }))).toBe(
+        'pv · /products/widget',
+      );
+    });
+
+    it('accepts a URL with a protocol', () => {
+      expect(getEventSummary(collect({ _e: 'pv', url: 'https://shop.example.com/cart' }))).toBe('pv · /cart');
+    });
+
+    it('falls back to the event field, and shows whichever part exists', () => {
+      expect(getEventSummary(collect({ event: 'signup' }))).toBe('signup');
+      expect(getEventSummary(collect({ url: 'shop.example.com/' }))).toBe('/');
+    });
+
+    it('returns undefined when there is nothing to show', () => {
+      expect(getEventSummary(collect({ _uid: 'abc' }))).toBeUndefined();
+      expect(getEventSummary({ ts: 1, type: 'load-profile' })).toBeUndefined();
     });
   });
 });

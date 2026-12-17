@@ -26,6 +26,26 @@ describe('ActivityItem', () => {
     expect(container.querySelector('.react-json-view')).toHaveTextContent('_e');
   });
 
+  it('labels a collect event with its event name and page path, and shows the POST body payload', () => {
+    const { container } = render(
+      <ActivityItem
+        event={{
+          ts: Date.now(),
+          type: 'collect-data',
+          description: 'Collected data',
+          queryParamObj: {},
+          parsedBodyDataObj: { _e: 'pv', url: 'shop.example.com/products/blue-widget' },
+        }}
+      />,
+    );
+
+    expect(screen.getByText('pv · /products/blue-widget')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Collect Data'));
+
+    expect(container.querySelector('.react-json-view')).toHaveTextContent('/products/blue-widget');
+  });
+
   it('shows no payload for other events', () => {
     const { container } = render(
       <ActivityItem event={{ ts: Date.now(), type: 'load-js-tag', description: 'Loaded JS tag' }} />,
