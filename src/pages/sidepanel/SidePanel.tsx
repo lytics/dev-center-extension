@@ -128,6 +128,7 @@ const SidePanel: React.FC<SidePanelProps> = ({ key, isEnabled }) => {
                   <Profile
                     profileIsLoading={profileIsLoading}
                     profile={currentProfile}
+                    preloadDisabled={tagConfig?.entity?.preload === false}
                     getter={profileTab}
                     setter={setProfileTab}
                   />

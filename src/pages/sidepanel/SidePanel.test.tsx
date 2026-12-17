@@ -186,6 +186,43 @@ describe('SidePanel', () => {
     });
   });
 
+  describe('when no profile has arrived', () => {
+    it('explains on the Profile page that the tag has entity preload off', async () => {
+      const tagConfig: TagConfigModel = { ...mockTagConfig, entity: { byFieldKey: 'email', preload: false } };
+      vi.spyOn(useCurrentTabStateModule, 'useCurrentTabState').mockReturnValue({
+        currentTabId: '1',
+        domainState: {
+          domain: 'example.com',
+          tagConfig,
+          profile: null,
+          tagActivity: [],
+          isPinned: false,
+          lastUpdated: Date.now(),
+          activeTabIds: ['1'],
+        },
+        isLoading: false,
+        domain: 'example.com',
+        url: 'https://example.com',
+        isPinned: false,
+        tagActivity: [],
+        tagConfig,
+        profile: null,
+        pinCurrentDomain: vi.fn(),
+        unpinCurrentDomain: vi.fn(),
+        clearActivity: vi.fn(),
+        refreshDomainState: vi.fn(),
+      });
+
+      renderWithRouter(<SidePanel key="test" isEnabled={true} />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+
+      const status = await screen.findByRole('status', { name: 'No profile yet' });
+      expect(status).toHaveTextContent('entity.preload: false');
+      expect(status).toHaveTextContent('jstag.loadEntity()');
+    });
+  });
+
   describe('when tag is not installed', () => {
     it('shows searching message when tag is not installed', async () => {
       vi.spyOn(useCurrentTabStateModule, 'useCurrentTabState').mockReturnValue({

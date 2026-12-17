@@ -83,6 +83,7 @@ const AttributeValue = styled('dd')(() => ({
   margin: 0,
   flex: 1,
   minWidth: 0,
+  fontFamily: appColors.common.fontFamily,
   fontSize: appColors.common.fontSize.small,
   fontWeight: appColors.common.fontWeight.medium,
   color: appColors.neutral[900],

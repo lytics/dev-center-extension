@@ -147,6 +147,18 @@ export const appContent = {
     emptyText: 'No audiences available for this profile.',
   },
 
+  // NoProfileState Component
+  noProfile: {
+    title: 'No profile yet',
+    description: "The tag hasn't sent a profile for this visitor. It shows here as soon as the tag loads one.",
+    preloadOffBefore: "This tag's config has",
+    preloadSetting: 'entity.preload: false',
+    preloadOffAfter: ", so it doesn't fetch the visitor's profile when the page loads.",
+    preloadOffHintBefore: 'The profile shows here once the page calls',
+    loadEntityCall: 'jstag.loadEntity()',
+    preloadOffHintAfter: ', or after preload is turned on.',
+  },
+
   // Attributes Component
   attributes: {
     title: 'Attributes',
