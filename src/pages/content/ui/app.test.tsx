@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import {
+  JSTAG_POLL_INTERVAL_MS,
+  JSTAG_POLL_MAX_RETRIES,
   isJstagAvailable,
   notifyAutoDetectionFailed,
   notifyAutoDetectionSuccess,
   pollForJstag,
   startAutoDetection,
 } from '../modules/autoDetection';
+
+import { mockTagLinkResponder } from '@root/test-utils/mockTagLink';
 
 // Mock EmitLog
 vi.mock('@src/shared/components/EmitLog', () => ({
@@ -99,41 +103,41 @@ describe('Auto-Detection Functions', () => {
     const extensionStateStorage = await import('@src/shared/storages/extensionStateStorage');
     mockExtensionStateStorage = extensionStateStorage.default;
     vi.mocked(mockExtensionStateStorage.get).mockResolvedValue(true);
+
+    mockTagLinkResponder();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('isJstagAvailable', () => {
-    test('should return true when jstag is available on window', () => {
+    test('should resolve true when jstag is available in the page', async () => {
       // Setup jstag as available
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
 
-      const result = isJstagAvailable();
-      expect(result).toBe(true);
+      await expect(isJstagAvailable()).resolves.toBe(true);
     });
 
-    test('should return false when jstag is not available on window', () => {
+    test('should resolve false when jstag is not available in the page', async () => {
       // Ensure jstag is undefined
       (window as any).jstag = undefined;
 
-      const result = isJstagAvailable();
-      expect(result).toBe(false);
+      await expect(isJstagAvailable()).resolves.toBe(false);
     });
 
-    test('should return false when jstag is null', () => {
+    test('should resolve false when jstag is null', async () => {
       (window as any).jstag = null;
 
-      const result = isJstagAvailable();
-      expect(result).toBe(false);
+      await expect(isJstagAvailable()).resolves.toBe(false);
     });
   });
 
   describe('pollForJstag', () => {
     test('should detect jstag immediately and notify success', async () => {
       // Setup jstag as available
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
 
       pollForJstag('example.com');
 
@@ -148,20 +152,19 @@ describe('Auto-Detection Functions', () => {
     });
 
     test('should poll and detect jstag after retries', async () => {
+      vi.useFakeTimers();
       // Setup jstag as initially unavailable, then available after some time
       (window as any).jstag = undefined;
 
       // Start polling
       pollForJstag('example.com');
-
-      // Wait a bit
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_INTERVAL_MS);
 
       // Make jstag available
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
 
-      // Wait for polling to detect it
-      await new Promise(resolve => setTimeout(resolve, 800));
+      // Wait for the next poll to detect it
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_INTERVAL_MS);
 
       expect(mockChromeRuntime.sendMessage).toHaveBeenCalledWith({
         action: 'recordDetection',
@@ -171,13 +174,14 @@ describe('Auto-Detection Functions', () => {
     });
 
     test('should fail after max retries and notify failure', async () => {
+      vi.useFakeTimers();
       // Ensure jstag remains unavailable
       (window as any).jstag = undefined;
 
       pollForJstag('example.com');
 
-      // Wait for all retries to complete (5 retries * 750ms = ~3.75s)
-      await new Promise(resolve => setTimeout(resolve, 4000));
+      // Wait for all retries to complete
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_MAX_RETRIES * JSTAG_POLL_INTERVAL_MS);
 
       expect(mockChromeRuntime.sendMessage).toHaveBeenCalledWith({
         action: 'autoDetectionFailed',
@@ -188,7 +192,7 @@ describe('Auto-Detection Functions', () => {
 
     test('should handle sendMessage errors gracefully', async () => {
       // Setup jstag as available but sendMessage to fail
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
       mockChromeRuntime.sendMessage.mockRejectedValue(new Error('Network error'));
 
       pollForJstag('example.com');
@@ -208,7 +212,7 @@ describe('Auto-Detection Functions', () => {
   describe('startAutoDetection', () => {
     test('should detect jstag immediately when available', async () => {
       // Setup jstag as available
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
 
       await startAutoDetection('example.com');
 
@@ -231,7 +235,7 @@ describe('Auto-Detection Functions', () => {
 
     test('should handle sendMessage errors during immediate detection', async () => {
       // Setup jstag as available but sendMessage to fail
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
       mockChromeRuntime.sendMessage.mockRejectedValue(new Error('Network error'));
 
       await startAutoDetection('example.com');
@@ -301,7 +305,7 @@ describe('Auto-Detection Functions', () => {
       vi.mocked(mockExtensionStateStorage.get).mockResolvedValue(false);
 
       // Setup jstag as available
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
 
       // Attempt auto-detection
       await startAutoDetection('example.com');
@@ -315,7 +319,7 @@ describe('Auto-Detection Functions', () => {
       vi.mocked(mockExtensionStateStorage.get).mockResolvedValue(true);
 
       // Setup jstag as available
-      (window as any).jstag = { someMethod: vi.fn() };
+      (window as any).jstag = { call: vi.fn() };
 
       // Attempt auto-detection
       await startAutoDetection('example.com');
@@ -329,20 +333,19 @@ describe('Auto-Detection Functions', () => {
     });
 
     test('should stop polling when extension is disabled mid-detection', async () => {
+      vi.useFakeTimers();
       // Setup jstag as unavailable initially
       (window as any).jstag = undefined;
 
       // Start polling
       pollForJstag('example.com');
-
-      // Wait a bit
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await vi.advanceTimersByTimeAsync(0);
 
       // Disable extension mid-detection
       vi.mocked(mockExtensionStateStorage.get).mockResolvedValue(false);
 
-      // Wait for next poll attempt
-      await new Promise(resolve => setTimeout(resolve, 800));
+      // Run past the whole polling window
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_MAX_RETRIES * JSTAG_POLL_INTERVAL_MS);
 
       // Should not have sent any messages
       expect(mockChromeRuntime.sendMessage).not.toHaveBeenCalled();

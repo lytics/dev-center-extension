@@ -1,8 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { EmitLog } from '@src/shared/components/EmitLog';
+import { mockTagLinkResponder } from '@root/test-utils/mockTagLink';
 
 import {
+  JSTAG_POLL_INTERVAL_MS,
+  JSTAG_POLL_MAX_RETRIES,
   isJstagAvailable,
   notifyAutoDetectionFailed,
   notifyAutoDetectionSuccess,
@@ -28,22 +31,63 @@ describe('autoDetection', () => {
         },
       },
     } as any;
+    mockTagLinkResponder();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   describe('isJstagAvailable', () => {
-    it('should return true when jstag is defined', () => {
-      (window as any).jstag = {};
-      expect(isJstagAvailable()).toBe(true);
+    it('should resolve true when tagLink reports jstag in the page', async () => {
+      (window as any).jstag = { call: vi.fn() };
+      await expect(isJstagAvailable()).resolves.toBe(true);
     });
 
-    it('should return false when jstag is undefined', () => {
+    it('should resolve false when jstag is undefined', async () => {
       delete (window as any).jstag;
-      expect(isJstagAvailable()).toBe(false);
+      await expect(isJstagAvailable()).resolves.toBe(false);
     });
 
-    it('should return false when jstag is null', () => {
+    it('should resolve false when jstag is null', async () => {
       (window as any).jstag = null;
-      expect(isJstagAvailable()).toBe(false);
+      await expect(isJstagAvailable()).resolves.toBe(false);
+    });
+
+    it('should resolve false for a placeholder jstag without call()', async () => {
+      (window as any).jstag = { config: {} };
+      await expect(isJstagAvailable()).resolves.toBe(false);
+    });
+
+    it('should not read window.jstag from the content script world', async () => {
+      // No tagLink answer: even with window.jstag set here, the check must time out to false.
+      vi.mocked(window.postMessage).mockImplementation(() => undefined);
+      (window as any).jstag = { call: vi.fn() };
+
+      const result = isJstagAvailable(500);
+      await vi.advanceTimersByTimeAsync(500);
+
+      await expect(result).resolves.toBe(false);
+    });
+
+    it('should ignore responses for other requests and from other sources', async () => {
+      vi.mocked(window.postMessage).mockImplementation(() => undefined);
+
+      const result = isJstagAvailable(500);
+      const { requestId } = vi.mocked(window.postMessage).mock.calls[0][0] as { requestId: string };
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { action: 'jstagStatus', requestId: 'other', available: true },
+          source: window,
+        }),
+      );
+      window.dispatchEvent(
+        new MessageEvent('message', { data: { action: 'jstagStatus', requestId, available: true } }),
+      );
+      await vi.advanceTimersByTimeAsync(500);
+
+      await expect(result).resolves.toBe(false);
     });
   });
 
@@ -110,7 +154,7 @@ describe('autoDetection', () => {
   describe('pollForJstag', () => {
     it('should detect jstag on first check', async () => {
       const domain = 'example.com';
-      (window as any).jstag = {};
+      (window as any).jstag = { call: vi.fn() };
 
       pollForJstag(domain);
 
@@ -128,14 +172,32 @@ describe('autoDetection', () => {
 
       pollForJstag(domain);
 
-      await vi.advanceTimersByTimeAsync(750);
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_INTERVAL_MS);
       expect(EmitLog).toHaveBeenCalledWith({
         name: 'content',
-        payload: { msg: 'Auto-detection retry 1/5' },
+        payload: { msg: `Auto-detection retry 1/${JSTAG_POLL_MAX_RETRIES}` },
       });
 
-      (window as any).jstag = {};
-      await vi.advanceTimersByTimeAsync(750);
+      (window as any).jstag = { call: vi.fn() };
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_INTERVAL_MS);
+
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        action: 'recordDetection',
+        domain: domain,
+        confidence: 0.9,
+      });
+    });
+
+    it('should keep polling long enough for a tag that loads after app boot', async () => {
+      const domain = 'example.com';
+
+      pollForJstag(domain);
+
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+
+      (window as any).jstag = { call: vi.fn() };
+      await vi.advanceTimersByTimeAsync(JSTAG_POLL_INTERVAL_MS);
 
       expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
         action: 'recordDetection',
@@ -149,9 +211,10 @@ describe('autoDetection', () => {
 
       pollForJstag(domain);
 
-      for (let i = 0; i < 5; i++) {
-        await vi.advanceTimersByTimeAsync(750);
-      }
+      await vi.advanceTimersByTimeAsync((JSTAG_POLL_MAX_RETRIES - 2) * JSTAG_POLL_INTERVAL_MS);
+      expect(chrome.runtime.sendMessage).not.toHaveBeenCalled();
+
+      await vi.advanceTimersByTimeAsync(2 * JSTAG_POLL_INTERVAL_MS);
 
       expect(EmitLog).toHaveBeenCalledWith({
         name: 'content',
@@ -168,7 +231,7 @@ describe('autoDetection', () => {
   describe('startAutoDetection', () => {
     it('should detect jstag immediately if available', async () => {
       const domain = 'example.com';
-      (window as any).jstag = {};
+      (window as any).jstag = { call: vi.fn() };
 
       await startAutoDetection(domain);
 
@@ -193,7 +256,7 @@ describe('autoDetection', () => {
         payload: { msg: `Starting auto-detection for domain: ${domain}` },
       });
 
-      (window as any).jstag = {};
+      (window as any).jstag = { call: vi.fn() };
       await vi.runAllTimersAsync();
 
       expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
