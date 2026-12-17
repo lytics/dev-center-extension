@@ -3,7 +3,7 @@ import { Box } from '@mui/material';
 import ReactJson from 'react-json-view';
 
 interface TreeDisplayProps {
-  data: any;
+  data: object;
   collapsed?: boolean | number;
 }
 
@@ -15,7 +15,7 @@ const TreeDisplay: React.FC<TreeDisplayProps> = ({ data, collapsed }) => {
         name={false}
         theme={'codeschool'}
         iconStyle="triangle"
-        enableClipboard={false}
+        enableClipboard={true}
         displayDataTypes={false}
         displayObjectSize={true}
         indentWidth={4}
