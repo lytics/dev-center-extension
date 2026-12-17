@@ -6,13 +6,13 @@ import Attributes from '@root/src/pages/sidepanel/sections/profile/Attributes';
 import BehaviorMetrics from '@root/src/pages/sidepanel/sections/profile/BehaviorMetrics';
 import Interests from '@root/src/pages/sidepanel/sections/profile/Interests';
 import ProfileMetadata from '@root/src/pages/sidepanel/sections/profile/ProfileMetadata';
+import { getProfileAttributes } from '@root/src/pages/sidepanel/utils/profileAttributes';
 interface ProfileSummaryTabProps {
   profile: any;
 }
 
 const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
   const [hasContent, setHasContent] = useState(false);
-  const [totalAttributes, setTotalAttributes] = useState(0);
   const [scores, setScores] = useState([]);
 
   const appendScore = (scoresArray, profileData, propertyName, label) => {
@@ -32,9 +32,6 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
   };
 
   useEffect(() => {
-    // total attributes available
-    setTotalAttributes(profile?.data?.user ? Object.keys(profile.data.user).length : 0);
-
     // populate content (for Interests component)
     if (profile?.data?.user?.lytics_content) {
       setHasContent(true);
@@ -79,16 +76,7 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
     });
   }, [profile?.data?.user?._modified]);
 
-  const lastAttributeText = useMemo(() => {
-    const user = profile?.data?.user;
-    if (!user) return 'Unknown';
-
-    const attributes = Object.keys(user).filter(
-      key => !key.startsWith('_') && !key.startsWith('score_') && key !== 'segments',
-    );
-
-    return attributes.length > 0 ? attributes[0] : 'Unknown';
-  }, [profile?.data?.user]);
+  const attributes = useMemo(() => getProfileAttributes(profile?.data?.user), [profile?.data?.user]);
 
   const audiences = useMemo<string[]>(() => {
     const segments = profile?.data?.user?.segments;
@@ -123,7 +111,7 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
 
       <AudienceMembership audiences={audiences} />
 
-      <Attributes count={totalAttributes} />
+      <Attributes attributes={attributes} />
 
       {scores.length > 0 && (
         <BehaviorMetrics
@@ -136,7 +124,7 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
 
       <Interests hasData={hasContent} interests={interestsArray} />
 
-      <ProfileMetadata lastUpdated={lastUpdatedText} lastAttribute={lastAttributeText} />
+      <ProfileMetadata lastUpdated={lastUpdatedText} />
     </Box>
   );
 };

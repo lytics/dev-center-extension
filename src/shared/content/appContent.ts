@@ -155,6 +155,10 @@ export const appContent = {
     learnMoreText: 'Learn more',
     learnMoreUrl: 'https://docs.lytics.com/docs/developer-attributes',
     learnMoreAriaLabel: 'Learn more about configuring attributes',
+    emptyMessage: 'This profile has no attributes shared with the web.',
+    emptyValue: '—',
+    showAllLabel: 'Show all',
+    showLessLabel: 'Show less',
   },
 
   // BehaviorMetrics Component
@@ -175,7 +179,6 @@ export const appContent = {
   // ProfileMetadata Component
   profileMetadata: {
     lastUpdatedLabel: 'Profile Last Updated',
-    lastAttributeLabel: 'Last Attribute',
   },
 
   // TagActivity Component

@@ -19,7 +19,11 @@ vi.mock('@root/src/pages/sidepanel/sections/profile/AudienceMembership', () => (
 }));
 
 vi.mock('@root/src/pages/sidepanel/sections/profile/Attributes', () => ({
-  default: ({ count }) => <div data-testid="attributes">Count: {count}</div>,
+  default: ({ attributes }) => (
+    <div data-testid="attributes">
+      Count: {attributes.length} [{attributes.map(attribute => `${attribute.name}=${attribute.value}`).join(' ')}]
+    </div>
+  ),
 }));
 
 vi.mock('@root/src/pages/sidepanel/sections/profile/BehaviorMetrics', () => ({
@@ -158,9 +162,32 @@ describe('ProfileSummary', () => {
       expect(screen.getByTestId('audience-membership')).toHaveTextContent('all, known_users');
     });
 
-    it('shows the real attribute count, including zero', () => {
+    it('lists only real attributes, leaving out internal fields and those with their own card', () => {
+      const profile = {
+        data: {
+          user: {
+            _id: 'test-id',
+            _uid: 'test-uid',
+            _modified: '2026-06-01T00:00:00Z',
+            segments: ['all'],
+            score_frequency: 40,
+            lytics_content: { Home: 1 },
+            email_domain: 'example.com',
+            channels: ['web', 'email'],
+          },
+        },
+      };
+
+      renderWithTheme(<ProfileSummary profile={profile} />);
+
+      expect(screen.getByTestId('attributes')).toHaveTextContent(
+        'Count: 2 [channels=web, email email_domain=example.com]',
+      );
+    });
+
+    it('shows zero attributes when the profile has none', () => {
       const { unmount } = renderWithTheme(<ProfileSummary profile={profileWithoutSegments} />);
-      expect(screen.getByTestId('attributes')).toHaveTextContent('Count: 2');
+      expect(screen.getByTestId('attributes')).toHaveTextContent('Count: 0');
       unmount();
 
       renderWithTheme(<ProfileSummary profile={{ data: {} }} />);
