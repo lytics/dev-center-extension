@@ -17,12 +17,6 @@ vi.mock('@src/shared/components/EmitLog', () => ({
   EmitLog: vi.fn(),
 }));
 
-vi.mock('@src/shared/storages/entityStorage', () => ({
-  default: {
-    get: vi.fn().mockResolvedValue('{}'),
-  },
-}));
-
 const renderWithRouter = (component: React.ReactElement) => {
   return render(
     <ThemeProvider theme={appTheme}>

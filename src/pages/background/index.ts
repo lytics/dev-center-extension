@@ -2,14 +2,13 @@ import 'webextension-polyfill';
 
 import { currentTabAutoDetector } from '@root/src/pages/background/currentTabAutoDetector';
 import { createNetworkTrafficHandler } from '@root/src/pages/background/lyticsNetworkHandler';
+import { getSenderDomain, toConfidence } from '@root/src/pages/background/senderDomain';
 import { EmitLog } from '@root/src/shared/components/EmitLog';
 import { autoDetectedDomainsStore } from '@src/shared/storages/autoDetectedDomainsStorage';
-import entityStore from '@src/shared/storages/entityStorage';
 import { domainStore } from '@src/shared/storages/extensionDomainStorage';
 import extensionStateStorage from '@src/shared/storages/extensionStateStorage';
+import { removeLegacyStorage } from '@src/shared/storages/legacyStorage';
 import domainStateStore from '@src/shared/storages/tabStateStorage';
-import tagActivityStore from '@src/shared/storages/tagActivityStorage';
-import tagConfigStore from '@src/shared/storages/tagConfigStorage';
 
 import { messageBroker } from '../../shared/message-broker';
 import { IMessage } from '../../shared/message-broker/types';
@@ -148,9 +147,7 @@ extensionStateStorage.subscribe(handleStateChange);
 // Handle Storage Clear on Tab Change
 // --------------------------------------------------------
 const clearAllThings = () => {
-  tagConfigStore.clear();
-  entityStore.clear();
-  tagActivityStore.clear();
+  void removeLegacyStorage();
   domainStore.clear();
 };
 
@@ -193,6 +190,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // --------------------------------------------------------
 chrome.runtime.onInstalled.addListener(async () => {
   EmitLog({ name: 'background', payload: { msg: 'Extension installed/updated' } });
+  // Drop data older versions kept on disk (tag configs, profiles, collect payloads from every site)
+  await removeLegacyStorage();
   // Clear cache and re-detect on installation/update
   await currentTabAutoDetector.clearCacheAndRedetect();
   // Run cleanup on storage
@@ -278,77 +277,31 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     });
 });
 
-// Handle extension enable/disable for re-detection
-if (chrome.management && chrome.management.onEnabled) {
-  chrome.management.onEnabled.addListener(async () => {
-    try {
-      EmitLog({ name: 'background', payload: { msg: 'Extension enabled - clearing cache and re-detecting' } });
-      await currentTabAutoDetector.clearCacheAndRedetect();
-    } catch (error) {
-      EmitLog({
-        name: 'background',
-        payload: { msg: 'Error during extension re-enable detection', error: error.message },
-      });
-    }
-  });
-
-  chrome.management.onDisabled.addListener(() => {
-    try {
-      EmitLog({ name: 'background', payload: { msg: 'Extension disabled - stopping detection' } });
-    } catch (error) {
-      EmitLog({
-        name: 'background',
-        payload: { msg: 'Error during extension disable handling', error: error.message },
-      });
-    }
-  });
-}
-
-// Handle detection success messages from content scripts
+// Handle detection success messages from content scripts.
+// The domain always comes from the sender's tab (getSenderDomain), never from the message, so a page can only
+// report on itself.
 chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
   try {
     if (message.action === 'autoDetectionSuccess') {
-      const domain = message.domain || (sender.tab ? new URL(sender.tab.url).hostname : null);
+      const domain = getSenderDomain(sender);
       if (domain) {
-        await currentTabAutoDetector.recordDetection(domain, message.confidence || 0.8);
+        await currentTabAutoDetector.recordDetection(domain, toConfidence(message.confidence));
       }
       sendResponse({ success: true });
     }
 
     if (message.action === 'recordDetection') {
-      const domain = message.domain;
+      const domain = getSenderDomain(sender);
       if (domain) {
-        // Record in both the current tab detector and the persistent storage
-        await currentTabAutoDetector.recordDetection(domain, message.confidence || 0.8);
+        const confidence = toConfidence(message.confidence);
 
-        // Also save to persistent storage for UI display
-        const now = Date.now();
-        const currentState = await autoDetectedDomainsStore.get();
-        const state = autoDetectedDomainsStore.translate(currentState);
-        state.domains[domain] = {
-          domain,
-          firstSeen: now,
-          lastSeen: now,
-          tagRequests: [],
-          confidence: message.confidence || 0.8,
-          autoEnabled: true,
-          requestCount: 1,
-        };
-        state.lastCleanup = now;
-        await autoDetectedDomainsStore.set(JSON.stringify(state));
-
-        // Run cleanup if needed
-        if (await autoDetectedDomainsStore.shouldRunCleanup()) {
-          await autoDetectedDomainsStore.cleanup();
-        }
+        // Record in both the current tab detector and the persistent storage (for UI display)
+        await currentTabAutoDetector.recordDetection(domain, confidence);
+        await autoDetectedDomainsStore.recordDomain(domain, confidence);
 
         EmitLog({
           name: 'background',
-          payload: {
-            msg: 'Auto-detection recorded in persistent storage',
-            domain,
-            confidence: message.confidence,
-          },
+          payload: { msg: 'Auto-detection recorded in persistent storage', domain, confidence },
         });
       }
       sendResponse({ success: true });
@@ -357,10 +310,8 @@ chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
     // Handle tagConfig save from content script
     if (message.action === 'saveTagConfig') {
       const tabId = sender.tab?.id?.toString();
-      const tabUrl = sender.tab?.url;
-      if (tabId && tabUrl && message.payload) {
-        const domain = new URL(tabUrl).hostname;
-
+      const domain = getSenderDomain(sender);
+      if (tabId && domain && message.payload) {
         // Parse the payload if it's a string (tagLink sends stringified data)
         let parsedConfig = message.payload;
         if (typeof message.payload === 'string') {
@@ -395,10 +346,8 @@ chrome.runtime.onMessage.addListener(async (message, sender, sendResponse) => {
     // Handle entity save from content script
     if (message.action === 'saveEntity') {
       const tabId = sender.tab?.id?.toString();
-      const tabUrl = sender.tab?.url;
-      if (tabId && tabUrl && message.payload) {
-        const domain = new URL(tabUrl).hostname;
-
+      const domain = getSenderDomain(sender);
+      if (tabId && domain && message.payload) {
         // Parse the payload if it's a string (tagLink sends stringified data)
         let parsedProfile = message.payload;
         if (typeof message.payload === 'string') {

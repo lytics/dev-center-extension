@@ -6,7 +6,6 @@
 import { EmitLog } from '@root/src/shared/components/EmitLog';
 import { appContent } from '@src/shared/content/appContent';
 import { EventModel } from '@src/shared/models/eventModel';
-import tagActivityStore from '@src/shared/storages/tagActivityStorage';
 import domainStateStore from '@src/shared/storages/tabStateStorage';
 
 // --------------------------------------------------------
@@ -217,9 +216,6 @@ const storeEvent = async (activeDomain: string, result: EventModel, tabId: strin
     name: 'background',
     payload: { msg: `Event added to domain ${activeDomain}`, type: result.type, tabId },
   });
-
-  // Also add to global storage for backwards compatibility (can be removed later)
-  tagActivityStore.add(JSON.stringify(result));
 };
 
 /**

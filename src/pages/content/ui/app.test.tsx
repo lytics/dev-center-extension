@@ -18,22 +18,6 @@ vi.mock('@src/shared/components/EmitLog', () => ({
 }));
 
 // Mock storage modules
-vi.mock('@src/shared/storages/entityStorage', () => ({
-  default: {
-    set: vi.fn().mockResolvedValue(undefined),
-    get: vi.fn().mockResolvedValue({}),
-    clear: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@src/shared/storages/tagConfigStorage', () => ({
-  default: {
-    set: vi.fn().mockResolvedValue(undefined),
-    get: vi.fn().mockResolvedValue({}),
-    clear: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
 vi.mock('@src/shared/storages/extensionStateStorage', () => ({
   default: {
     get: vi.fn().mockResolvedValue(true),

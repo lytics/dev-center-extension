@@ -2,10 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createNetworkTrafficHandler } from './lyticsNetworkHandler';
 import domainStateStore from '@src/shared/storages/tabStateStorage';
-import tagActivityStore from '@src/shared/storages/tagActivityStorage';
 
 vi.mock('@root/src/shared/components/EmitLog', () => ({ EmitLog: vi.fn() }));
-vi.mock('@src/shared/storages/tagActivityStorage', () => ({ default: { add: vi.fn() } }));
 vi.mock('@src/shared/storages/tabStateStorage', () => ({
   default: {
     registerTab: vi.fn(),
@@ -32,7 +30,6 @@ describe('createNetworkTrafficHandler', () => {
     expect(domainStateStore.registerTab).toHaveBeenCalledWith('example.com', '7');
     expect(vi.mocked(domainStateStore.addEvent).mock.calls[0][0]).toBe('example.com');
     expect(vi.mocked(domainStateStore.addEvent).mock.calls[0][1]).toMatchObject({ type: 'load-js-tag' });
-    expect(tagActivityStore.add).toHaveBeenCalledTimes(1);
   });
 
   it('initializes state for a domain seen for the first time', async () => {

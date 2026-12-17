@@ -6,18 +6,6 @@ vi.mock('@src/shared/components/EmitLog', () => ({
   EmitLog: vi.fn(),
 }));
 
-vi.mock('@src/shared/storages/entityStorage', () => ({
-  default: {
-    set: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
-vi.mock('@src/shared/storages/tagConfigStorage', () => ({
-  default: {
-    set: vi.fn().mockResolvedValue(undefined),
-  },
-}));
-
 vi.mock('@src/shared/storages/extensionStateStorage', () => ({
   default: {
     get: vi.fn().mockResolvedValue(true),
@@ -28,6 +16,11 @@ global.chrome = {
   runtime: {
     sendMessage: vi.fn().mockResolvedValue({ success: true }),
   },
+  storage: {
+    local: {
+      set: vi.fn().mockResolvedValue(undefined),
+    },
+  },
 } as any;
 
 Object.defineProperty(window, 'location', {
@@ -37,8 +30,6 @@ Object.defineProperty(window, 'location', {
 
 describe('Event Handler Module', () => {
   let mockExtensionStateStorage: any;
-  let mockTagConfigStore: any;
-  let mockEntityStore: any;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -46,14 +37,6 @@ describe('Event Handler Module', () => {
     const extensionStateStorage = await import('@src/shared/storages/extensionStateStorage');
     mockExtensionStateStorage = extensionStateStorage.default;
     vi.mocked(mockExtensionStateStorage.get).mockResolvedValue(true);
-
-    const tagConfigStorage = await import('@src/shared/storages/tagConfigStorage');
-    mockTagConfigStore = tagConfigStorage.default;
-    vi.mocked(mockTagConfigStore.set).mockResolvedValue(undefined);
-
-    const entityStorage = await import('@src/shared/storages/entityStorage');
-    mockEntityStore = entityStorage.default;
-    vi.mocked(mockEntityStore.set).mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -85,7 +68,8 @@ describe('Event Handler Module', () => {
         payload: configData,
       });
 
-      expect(mockTagConfigStore.set).toHaveBeenCalledWith(configData);
+      // Page data goes only to the background (session storage), never into extension storage on disk
+      expect(global.chrome.storage.local.set).not.toHaveBeenCalled();
 
       expect(global.chrome.runtime.sendMessage).toHaveBeenCalledWith({
         action: 'recordDetection',
@@ -109,27 +93,7 @@ describe('Event Handler Module', () => {
       await new Promise(resolve => setTimeout(resolve, 0));
 
       expect(global.chrome.runtime.sendMessage).not.toHaveBeenCalled();
-      expect(mockTagConfigStore.set).not.toHaveBeenCalled();
-    });
-
-    test('should handle config save errors gracefully', async () => {
-      vi.mocked(mockTagConfigStore.set).mockRejectedValue(new Error('Storage error'));
-
-      setupConfigEventListener();
-
-      const configData = { cid: 'test-cid', stream: 'test-stream' };
-      const event = new CustomEvent('config', {
-        detail: { data: configData },
-      });
-
-      document.dispatchEvent(event);
-
-      await new Promise(resolve => setTimeout(resolve, 100));
-
-      expect(global.chrome.runtime.sendMessage).toHaveBeenCalledWith({
-        action: 'saveTagConfig',
-        payload: configData,
-      });
+      expect(global.chrome.runtime.sendMessage).not.toHaveBeenCalled();
     });
   });
 
@@ -158,7 +122,8 @@ describe('Event Handler Module', () => {
         payload: entityData,
       });
 
-      expect(mockEntityStore.set).toHaveBeenCalledWith(entityData);
+      // Profiles go only to the background (session storage), never into extension storage on disk
+      expect(global.chrome.storage.local.set).not.toHaveBeenCalled();
     });
 
     test('should not process entity event when extension is disabled', async () => {
@@ -176,22 +141,7 @@ describe('Event Handler Module', () => {
       await new Promise(resolve => setTimeout(resolve, 0));
 
       expect(global.chrome.runtime.sendMessage).not.toHaveBeenCalled();
-      expect(mockEntityStore.set).not.toHaveBeenCalled();
-    });
-
-    test('should handle entity save successfully', async () => {
-      setupEntityEventListener();
-
-      const entityData = { _uid: 'test-uid', email: 'test@example.com' };
-      const event = new CustomEvent('entity', {
-        detail: { data: entityData },
-      });
-
-      document.dispatchEvent(event);
-
-      await new Promise(resolve => setTimeout(resolve, 0));
-
-      expect(mockEntityStore.set).toHaveBeenCalledWith(entityData);
+      expect(global.chrome.runtime.sendMessage).not.toHaveBeenCalled();
     });
   });
 
@@ -210,7 +160,7 @@ describe('Event Handler Module', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(mockTagConfigStore.set).not.toHaveBeenCalled();
+      expect(global.chrome.runtime.sendMessage).not.toHaveBeenCalled();
     });
 
     test('should respect extension state for entity events', async () => {
@@ -227,7 +177,7 @@ describe('Event Handler Module', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(mockEntityStore.set).not.toHaveBeenCalled();
+      expect(global.chrome.runtime.sendMessage).not.toHaveBeenCalled();
     });
 
     test('should allow operations when extension is enabled', async () => {
@@ -244,7 +194,7 @@ describe('Event Handler Module', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(mockTagConfigStore.set).toHaveBeenCalled();
+      expect(global.chrome.runtime.sendMessage).toHaveBeenCalledWith({ action: 'saveTagConfig', payload: configData });
     });
   });
 });
