@@ -47,6 +47,24 @@ describe('toDocumentLookupUrl', () => {
     expect(toDocumentLookupUrl('not a url')).toBeUndefined();
     expect(toDocumentLookupUrl('')).toBeUndefined();
   });
+
+  it('has nothing for hosts and ports Lytics rejects', () => {
+    expect(toDocumentLookupUrl('http://localhost:3000/')).toBeUndefined();
+    expect(toDocumentLookupUrl('http://localhost/')).toBeUndefined();
+    expect(toDocumentLookupUrl('http://intranet/wiki')).toBeUndefined();
+    expect(toDocumentLookupUrl('http://[::1]/')).toBeUndefined();
+    expect(toDocumentLookupUrl('https://shop.example.com:8443/cart')).toBeUndefined();
+    expect(toDocumentLookupUrl('http://shop.example.com:443/cart')).toBeUndefined();
+  });
+
+  it('keeps a default port, which the URL drops', () => {
+    expect(toDocumentLookupUrl('https://shop.example.com:443/cart')).toBe('https://shop.example.com/cart');
+    expect(toDocumentLookupUrl('http://shop.example.com:80/cart')).toBe('http://shop.example.com/cart');
+  });
+
+  it('leaves out user info', () => {
+    expect(toDocumentLookupUrl('https://user:secret@shop.example.com/cart')).toBe('https://shop.example.com/cart');
+  });
 });
 
 describe('parseContentDocument', () => {

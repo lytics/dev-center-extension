@@ -65,6 +65,16 @@ describe('ContentRecommendations', () => {
     expect(await screen.findByText('No recommendations for this visitor yet.')).toBeInTheDocument();
   });
 
+  it("waits for the tag's account before asking Lytics", () => {
+    const fetchSpy = mockFetch(recommendations());
+
+    renderWithQueryClient(<ContentRecommendations uid="uid-1" />);
+
+    expect(screen.getByText(/The tag hasn't sent its config yet/)).toBeInTheDocument();
+    expect(screen.queryByText(/visitor ID/)).not.toBeInTheDocument();
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('does not ask Lytics without a visitor ID', () => {
     const fetchSpy = mockFetch(recommendations());
 

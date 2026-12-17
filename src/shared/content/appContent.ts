@@ -251,6 +251,7 @@ export const appContent = {
     description: 'What Lytics would recommend to this visitor now.',
     loadingLabel: 'Loading recommendations',
     emptyMessage: 'No recommendations for this visitor yet.',
+    noAccount: "The tag hasn't sent its config yet, so the Lytics account to ask isn't known.",
     noVisitorId: "This profile has no visitor ID (_uid), so there's no one to ask Lytics about.",
     notEnabled: "Content recommendations aren't on for this account.",
     unauthorized:

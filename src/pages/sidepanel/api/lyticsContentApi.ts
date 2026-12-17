@@ -81,13 +81,19 @@ const readJson = async (response: Response): Promise<unknown> => {
 
 /**
  * The page address Lytics looks documents up by: scheme, host and path. Lytics ignores the query string
- * and fragment, and they can hold personal data, so they are not sent. Undefined for non-web pages.
+ * and fragment, and they can hold personal data, so they are not sent.
+ *
+ * Undefined for pages Lytics can't look up, so they never reach the API: non-web pages, hosts without a
+ * dot (localhost, intranet names, IPv6 addresses) and any port other than the scheme's default, which
+ * Lytics turns away with "Could not parse URL".
  */
 export const toDocumentLookupUrl = (pageUrl: string): string | undefined => {
   try {
-    const { protocol, host, pathname } = new URL(pageUrl);
-    if ((protocol !== 'http:' && protocol !== 'https:') || !host) return undefined;
-    return `${protocol}//${host}${pathname}`;
+    const { protocol, hostname, port, pathname } = new URL(pageUrl);
+    if (protocol !== 'http:' && protocol !== 'https:') return undefined;
+    // URL drops a default port (80 for http, 443 for https), so any port left here is one Lytics rejects.
+    if (port !== '' || !hostname.includes('.') || hostname.includes(':')) return undefined;
+    return `${protocol}//${hostname}${pathname}`;
   } catch {
     return undefined;
   }

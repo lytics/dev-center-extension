@@ -82,19 +82,17 @@ describe('Content', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("explains pages Lytics can't look up, without asking it", async () => {
-    const fetchSpy = mockFetch(
-      jsonResponse(400, { status: 400, errors: [{ code: 'BADREQ-001', message: 'Could not parse URL' }] }),
-    );
+  it.each(['chrome://extensions/', 'http://localhost:3000/', 'https://shop.example.com:8443/cart'])(
+    "explains that Lytics can't look up %s, without asking it",
+    pageUrl => {
+      const fetchSpy = mockFetch(jsonResponse(200, { data: { entity }, status: 200 }));
 
-    const { unmount } = renderWithQueryClient(<Content accountId="acct" pageUrl="chrome://extensions/" />);
-    expect(screen.getByRole('status', { name: "Lytics can't look up this page" })).toBeInTheDocument();
-    expect(fetchSpy).not.toHaveBeenCalled();
-    unmount();
+      renderWithQueryClient(<Content accountId="acct" pageUrl={pageUrl} />);
 
-    renderWithQueryClient(<Content accountId="acct" pageUrl="http://localhost:3000/" />);
-    expect(await screen.findByRole('status', { name: "Lytics can't look up this page" })).toBeInTheDocument();
-  });
+      expect(screen.getByRole('status', { name: "Lytics can't look up this page" })).toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    },
+  );
 
   it('offers to try again when the request fails', async () => {
     const fetchSpy = mockFetch(

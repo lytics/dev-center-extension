@@ -234,7 +234,10 @@ export const ContentRecommendations = ({
   const listId = useId();
 
   const renderBody = (): React.ReactNode => {
-    if (!accountId || !uid) {
+    if (!accountId) {
+      return <StyledText>{textContent.noAccount}</StyledText>;
+    }
+    if (!uid) {
       return <StyledText>{textContent.noVisitorId}</StyledText>;
     }
     if (query.isPending) {
