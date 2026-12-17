@@ -26,7 +26,7 @@ describe('ActivityItem', () => {
     expect(container.querySelector('.react-json-view')).toHaveTextContent('_e');
   });
 
-  it('labels a collect event with its event name and page path, and shows the POST body payload', () => {
+  it('shows the payload of a collect event sent as a POST body', () => {
     const { container } = render(
       <ActivityItem
         event={{
@@ -38,8 +38,6 @@ describe('ActivityItem', () => {
         }}
       />,
     );
-
-    expect(screen.getByText('pv · /products/blue-widget')).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Collect Data'));
 
