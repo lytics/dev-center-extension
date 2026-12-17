@@ -9,11 +9,9 @@ interface ProfileDetailTabProps {
   profile: any;
 }
 
-const StyledPanel = styled(Box)(({ theme }) => ({
+// TreeDisplay draws the dark panel itself.
+const StyledPanel = styled(Box)(() => ({
   width: '100%',
-  backgroundColor: appColors.common.darkPanel,
-  borderRadius: theme.spacing(1), // 8px all corners
-  padding: '0.625rem',
   cursor: 'default',
   transition: 'none',
   '&:hover': {
