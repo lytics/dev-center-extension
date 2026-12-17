@@ -1,7 +1,6 @@
 import React from 'react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 import { EnabledState } from './EnabledState';
 import { appContent } from '@src/shared/content/appContent';
@@ -9,103 +8,43 @@ import { ThemeProvider } from '@mui/material/styles';
 import { appTheme } from '@src/theme';
 
 describe('EnabledState', () => {
-  const mockProps = {
-    domainState: { pinnedURL: '' },
-    tabValid: true,
-    onPin: vi.fn(),
-    documentationUrl: 'https://docs.lytics.com/test',
-    hasLyticsSDK: true, // SDK is detected
-  };
+  const documentationUrl = 'https://docs.lytics.com/test';
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+  const renderWithTheme = (ui: React.ReactElement) => render(<ThemeProvider theme={appTheme}>{ui}</ThemeProvider>);
 
-  it('renders correctly with default content', () => {
-    render(
-      <ThemeProvider theme={appTheme}>
-        <EnabledState {...mockProps} />
-      </ThemeProvider>,
-    );
+  it('renders the no-SDK message with default content', () => {
+    renderWithTheme(<EnabledState documentationUrl={documentationUrl} />);
 
-    expect(screen.getByText(appContent.enabledState.title)).toBeInTheDocument();
-    expect(screen.getByText(appContent.enabledState.buttonText)).toBeInTheDocument();
+    expect(screen.getByText(appContent.enabledState.noSdkTitle)).toBeInTheDocument();
     expect(screen.getByText(appContent.enabledState.adBlockerNotice)).toBeInTheDocument();
   });
 
-  it('displays pinned URL message when pinnedURL exists', () => {
-    const propsWithPinnedURL = {
-      ...mockProps,
-      domainState: { pinnedURL: 'example.com' },
-      tabValid: true,
-    };
+  it('links to the SDK documentation', () => {
+    renderWithTheme(<EnabledState documentationUrl={documentationUrl} />);
 
-    render(
-      <ThemeProvider theme={appTheme}>
-        <EnabledState {...propsWithPinnedURL} />
-      </ThemeProvider>,
-    );
-
-    expect(screen.getByText('example.com')).toBeInTheDocument();
+    const link = screen.getByText(appContent.enabledState.noSdkDocumentationText);
+    expect(link.closest('a')).toHaveAttribute('href', documentationUrl);
   });
 
-  it('calls onPin when configure domains button is clicked', async () => {
-    render(
-      <ThemeProvider theme={appTheme}>
-        <EnabledState {...mockProps} />
-      </ThemeProvider>,
-    );
+  it('does not ask the user to configure or pin the domain', () => {
+    renderWithTheme(<EnabledState documentationUrl={documentationUrl} />);
 
-    const button = screen.getByRole('button', { name: appContent.enabledState.buttonText });
-    await userEvent.click(button);
-
-    expect(mockProps.onPin).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('renders with custom textContent', () => {
     const customContent = {
-      title: 'Custom Title',
-      buttonText: 'Custom Button',
-      pinnedUrlText: {
-        prefix: 'Custom prefix ',
-        suffix: ' custom suffix',
-        suffixAnotherTab: ' custom suffix another tab',
-      },
-      documentationLinkText: 'custom docs',
-      noPinnedUrlText: 'Custom no pinned URL text',
       adBlockerNotice: 'Custom ad blocker notice',
-      noSdkTitle: 'No SDK',
-      noSdkDescription: 'No SDK description',
-      noSdkDocumentationText: 'docs',
-      noSdkSuffix: ' suffix',
-    };
+      noSdkTitle: 'Custom no SDK title',
+      noSdkDescription: 'Custom description',
+      noSdkDocumentationText: 'custom docs',
+      noSdkSuffix: ' custom suffix',
+    } as unknown as typeof appContent.enabledState;
 
-    render(
-      <ThemeProvider theme={appTheme}>
-        <EnabledState {...mockProps} textContent={customContent as any} />
-      </ThemeProvider>,
-    );
+    renderWithTheme(<EnabledState documentationUrl={documentationUrl} textContent={customContent} />);
 
-    expect(screen.getByText('Custom Title')).toBeInTheDocument();
-    expect(screen.getByText('Custom Button')).toBeInTheDocument();
+    expect(screen.getByText('Custom no SDK title')).toBeInTheDocument();
+    expect(screen.getByText('custom docs')).toBeInTheDocument();
     expect(screen.getByText('Custom ad blocker notice')).toBeInTheDocument();
-  });
-
-  it('renders no SDK state when hasLyticsSDK is false', () => {
-    const noSDKProps = {
-      ...mockProps,
-      hasLyticsSDK: false,
-    };
-
-    render(
-      <ThemeProvider theme={appTheme}>
-        <EnabledState {...noSDKProps} />
-      </ThemeProvider>,
-    );
-
-    expect(screen.getByText(appContent.enabledState.noSdkTitle)).toBeInTheDocument();
-    expect(screen.getByText(appContent.enabledState.noSdkDocumentationText)).toBeInTheDocument();
-    expect(screen.queryByText(appContent.enabledState.title)).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: appContent.enabledState.buttonText })).not.toBeInTheDocument();
   });
 });

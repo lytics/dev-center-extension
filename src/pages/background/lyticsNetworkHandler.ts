@@ -41,10 +41,6 @@ interface NetworkRequestDetails {
   };
 }
 
-export interface NetworkTrafficHandlerDependencies {
-  getStickyDomain: () => string;
-}
-
 // --------------------------------------------------------
 // Request Parsing Utilities
 // --------------------------------------------------------
@@ -158,29 +154,6 @@ const initializeDomainState = async (activeDomain: string, tabId: string): Promi
 };
 
 /**
- * Checks if request should be processed based on pinned/sticky domain rules
- *
- * CRITICAL: Only tracks events for domains that have been analyzed (pinned).
- * This prevents automatic tracking of all domains and ensures user consent.
- */
-const shouldProcessRequest = (activeDomain: string, stickyDomain: string, domainState: any): boolean => {
-  // FIRST: Only process requests from pinned domains (user must "Configure/analyze/Pin Domain")
-  // This ensures we don't track domains that haven't been explicitly analyzed
-  if (!domainState?.isPinned) {
-    EmitLog({
-      name: 'background',
-      payload: {
-        msg: `Domain not pinned - skipping event tracking`,
-        domain: activeDomain,
-      },
-    });
-    return false;
-  }
-
-  return true;
-};
-
-/**
  * Parses network request to determine Lytics request type and extract data
  */
 const parseNetworkRequest = (url: string, details: NetworkRequestDetails): EventModel | null => {
@@ -250,12 +223,15 @@ const storeEvent = async (activeDomain: string, result: EventModel, tabId: strin
 };
 
 /**
- * Creates a network traffic handler with access to sticky domain state
+ * Creates the handler for Lytics network traffic.
  *
- * @param dependencies - Dependencies needed by the handler
+ * Events are recorded for every domain whose page sends Lytics requests while the extension is enabled.
+ * Turning the extension on is the opt-in; the listener only sees *.lytics.io requests, and per-domain data
+ * is removed once a domain has no open tabs. (Domains used to need a manual "Configure domain" pin first.)
+ *
  * @returns Network traffic handler function
  */
-export const createNetworkTrafficHandler = (dependencies: NetworkTrafficHandlerDependencies) => {
+export const createNetworkTrafficHandler = () => {
   return (details: NetworkRequestDetails): void => {
     // Handle async operations in a separate function to avoid blocking
     (async () => {
@@ -279,23 +255,10 @@ export const createNetworkTrafficHandler = (dependencies: NetworkTrafficHandlerD
         // Register this tab as viewing this domain
         await domainStateStore.registerTab(activeDomain, tabId);
 
-        // Get the current domain state
-        let domainState = await domainStateStore.getDomainState(activeDomain);
-
         // If domain has no state yet, initialize it
+        const domainState = await domainStateStore.getDomainState(activeDomain);
         if (!domainState) {
           await initializeDomainState(activeDomain, tabId);
-          // Refetch the state after initialization to ensure we have the latest data
-          domainState = await domainStateStore.getDomainState(activeDomain);
-        }
-
-        // Get current sticky domain
-        const stickyDomain = dependencies.getStickyDomain();
-
-        // Check if request should be processed based on pinned/sticky rules
-        // NOTE: This will return false for unpinned domains - only pinned domains are tracked
-        if (!shouldProcessRequest(activeDomain, stickyDomain, domainState)) {
-          return;
         }
 
         // Parse the network request to extract event data

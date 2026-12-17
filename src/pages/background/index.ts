@@ -155,54 +155,9 @@ const clearAllThings = () => {
 };
 
 // --------------------------------------------------------
-// Manage Sticky Domain
-// --------------------------------------------------------
-let stickyDomain = '';
-
-domainStore
-  .get()
-  .then(domain => {
-    try {
-      const translated = domainStore.translate(domain);
-      stickyDomain = translated.pinnedURL;
-      EmitLog({ name: 'background', payload: { msg: `Sticky Domain initially loaded as <${stickyDomain}>` } });
-    } catch (error) {
-      EmitLog({ name: 'background', payload: { msg: 'Error loading initial sticky domain', error: error.message } });
-    }
-  })
-  .catch(error => {
-    EmitLog({
-      name: 'background',
-      payload: { msg: 'Failed to get initial domain from storage', error: error.message },
-    });
-  });
-
-domainStore.subscribe(() => {
-  domainStore
-    .get()
-    .then(domain => {
-      try {
-        const translated = domainStore.translate(domain);
-        stickyDomain = translated.pinnedURL;
-        EmitLog({ name: 'background', payload: { msg: `Sticky Domain updated to <${stickyDomain}>` } });
-      } catch (error) {
-        EmitLog({ name: 'background', payload: { msg: 'Error updating sticky domain', error: error.message } });
-      }
-    })
-    .catch(error => {
-      EmitLog({
-        name: 'background',
-        payload: { msg: 'Failed to get updated domain from storage', error: error.message },
-      });
-    });
-});
-
-// --------------------------------------------------------
 // Handle Listen for Requests to lytics.io
 // --------------------------------------------------------
-const handleNetworkTraffic = createNetworkTrafficHandler({
-  getStickyDomain: () => stickyDomain,
-});
+const handleNetworkTraffic = createNetworkTrafficHandler();
 
 // --------------------------------------------------------
 // Handle Auto-Detection Messages

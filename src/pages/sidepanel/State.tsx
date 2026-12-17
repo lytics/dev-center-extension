@@ -17,7 +17,7 @@ interface StateProps {}
 const State: React.FC<React.PropsWithChildren<StateProps>> = () => {
   const extensionState = useStorage(extensionStateStorage);
   const { documentationUrl, handleDocClick } = useDisabledState();
-  const { currentTabId, isPinned, domain, url, tagConfig, pinCurrentDomain } = useCurrentTabState();
+  const { currentTabId, isPinned, domain, url, tagConfig } = useCurrentTabState();
   const [resetSidePanel, setResetSidePanel] = useState(Date.now());
   const [hasLyticsSDK, setHasLyticsSDK] = useState(false);
 
@@ -62,18 +62,6 @@ const State: React.FC<React.PropsWithChildren<StateProps>> = () => {
   // ************************************************************************************
   // Action Handlers
   // ************************************************************************************
-  const handlePin = async () => {
-    setResetSidePanel(Date.now());
-    await pinCurrentDomain();
-
-    // Reload the current tab after pinning
-    chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
-      if (tabs.length > 0) {
-        chrome.tabs.reload(tabs[0].id);
-      }
-    });
-  };
-
   const handleStateToggle = isActive => {
     setResetSidePanel(Date.now());
     extensionStateStorage.set(isActive);
@@ -92,18 +80,12 @@ const State: React.FC<React.PropsWithChildren<StateProps>> = () => {
 
       {extensionState ? (
         <Box>
-          {isPinned ? (
-            <>
-              <SidePanel key={resetSidePanel} isEnabled={extensionState} />
-            </>
+          {/* Show the toolkit as soon as the tag is detected. Domains pinned with the old
+              "Configure domain" step still count. */}
+          {hasLyticsSDK || isPinned ? (
+            <SidePanel key={resetSidePanel} isEnabled={extensionState} />
           ) : (
-            <EnabledState
-              domainState={domainState}
-              tabValid={true}
-              onPin={handlePin}
-              documentationUrl={documentationUrl}
-              hasLyticsSDK={hasLyticsSDK}
-            />
+            <EnabledState documentationUrl={documentationUrl} />
           )}
         </Box>
       ) : (
