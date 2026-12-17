@@ -34,3 +34,40 @@ export const getLastActivityTimestamp = (tagActivity: EventModel[]): number | un
 
   return mostRecent.ts;
 };
+
+/**
+ * Returns events newest first, or only the newest `limit` of them.
+ * Events are stored in arrival order, so events with the same timestamp keep the later arrival first.
+ * @param tagActivity - Array of event models, in arrival order
+ * @param limit - Optional maximum number of events to return
+ * @returns Events sorted newest first
+ */
+export const getRecentActivity = (tagActivity: EventModel[] | null | undefined, limit?: number): EventModel[] => {
+  if (!tagActivity) {
+    return [];
+  }
+
+  const newestFirst = tagActivity
+    .filter(Boolean)
+    .reverse()
+    .sort((a, b) => b.ts - a.ts);
+
+  return limit === undefined ? newestFirst : newestFirst.slice(0, limit);
+};
+
+/**
+ * Pairs each event with a React key that stays the same as new events arrive.
+ * Events that share a timestamp and type get a numeric suffix so keys stay unique.
+ * @param events - Events in display order
+ * @returns The events with their keys
+ */
+export const withActivityKeys = (events: EventModel[]): { key: string; event: EventModel }[] => {
+  const seen = new Map<string, number>();
+
+  return events.map(event => {
+    const base = `${event.ts}-${event.type}`;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    return { key: count === 0 ? base : `${base}-${count}`, event };
+  });
+};

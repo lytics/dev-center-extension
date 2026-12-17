@@ -61,11 +61,15 @@ export const appContent = {
       enabled: 'Enabled',
       disabled: 'Disabled',
       defaultStream: 'default',
-      lastActivity: 'Last Activity',
       Requestoday: 'Request Today',
-      dataCollection: 'Data Collection',
-      active: 'Active',
     },
+  },
+
+  // RecentActivity Component (Status page)
+  recentActivity: {
+    title: 'Recent Activity',
+    seeAllLabel: 'See all',
+    emptyMessage: 'No activity yet',
   },
 
   // Future components can add their content here

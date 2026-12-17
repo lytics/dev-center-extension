@@ -1,6 +1,6 @@
 import '@pages/sidepanel/SidePanel.css';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 
@@ -8,7 +8,7 @@ import { Box, CircularProgress } from '@mui/material';
 import BottomNavigation from '@root/src/pages/sidepanel/components/BottomNavigation';
 import { useCurrentTabState } from '@root/src/pages/sidepanel/hooks/useCurrentTabState';
 import Configuration from '@root/src/pages/sidepanel/sections/Configuration';
-import Debugger from '@root/src/pages/sidepanel/sections/Debugger';
+import Debugger, { DEBUGGER_TABS } from '@root/src/pages/sidepanel/sections/Debugger';
 import Personalization from '@root/src/pages/sidepanel/sections/Personalization';
 import Profile from '@root/src/pages/sidepanel/sections/Profile';
 import { hasProfile, hasTagConfig } from '@root/src/pages/sidepanel/utils/domainStateHelpers';
@@ -97,6 +97,12 @@ const SidePanel: React.FC<SidePanelProps> = ({ key, isEnabled }) => {
     navigate(path);
   };
 
+  // "See all" on the Status page opens Debug with the Activity tab selected
+  const handleSeeAllActivity = useCallback(() => {
+    setDebugTab(DEBUGGER_TABS.activity);
+    navigate('/debug');
+  }, [navigate]);
+
   return (
     <>
       {isLoading ? (
@@ -146,7 +152,14 @@ const SidePanel: React.FC<SidePanelProps> = ({ key, isEnabled }) => {
               />
               <Route
                 path="*"
-                element={<TagStatus tagIsInstalled={tagIsInstalled} tagConfig={tagConfig} tagActivity={tagActivity} />}
+                element={
+                  <TagStatus
+                    tagIsInstalled={tagIsInstalled}
+                    tagConfig={tagConfig}
+                    tagActivity={tagActivity}
+                    onSeeAllActivity={handleSeeAllActivity}
+                  />
+                }
               />
             </Routes>
           </Box>

@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { formatLastActivity, getLastActivityTimestamp } from './tagActivityHelpers';
+import {
+  formatLastActivity,
+  getLastActivityTimestamp,
+  getRecentActivity,
+  withActivityKeys,
+} from './tagActivityHelpers';
 import { EventModel } from '@root/src/shared/models/eventModel';
 
 describe('tagActivityHelpers', () => {
@@ -69,6 +74,49 @@ describe('tagActivityHelpers', () => {
       ];
 
       expect(getLastActivityTimestamp(events)).toBe(1000000);
+    });
+  });
+
+  describe('getRecentActivity', () => {
+    const events: EventModel[] = [
+      { ts: 1000, type: 'load-js-tag' },
+      { ts: 3000, type: 'load-profile' },
+      { ts: 2000, type: 'collect-data' },
+    ];
+
+    it('returns an empty array for missing input', () => {
+      expect(getRecentActivity(undefined)).toEqual([]);
+      expect(getRecentActivity(null)).toEqual([]);
+    });
+
+    it('sorts newest first without changing the input', () => {
+      expect(getRecentActivity(events).map(e => e.ts)).toEqual([3000, 2000, 1000]);
+      expect(events.map(e => e.ts)).toEqual([1000, 3000, 2000]);
+    });
+
+    it('returns only the newest events when given a limit', () => {
+      expect(getRecentActivity(events, 2).map(e => e.ts)).toEqual([3000, 2000]);
+    });
+
+    it('puts the later arrival first when timestamps tie, and skips empty entries', () => {
+      const tied = [{ ts: 1000, type: 'first' }, null, { ts: 1000, type: 'second' }] as EventModel[];
+      expect(getRecentActivity(tied).map(e => e.type)).toEqual(['second', 'first']);
+    });
+  });
+
+  describe('withActivityKeys', () => {
+    it('gives events with the same timestamp and type unique keys', () => {
+      const events: EventModel[] = [
+        { ts: 1000, type: 'collect-data' },
+        { ts: 1000, type: 'collect-data' },
+        { ts: 1000, type: 'load-profile' },
+      ];
+
+      expect(withActivityKeys(events).map(({ key }) => key)).toEqual([
+        '1000-collect-data',
+        '1000-collect-data-1',
+        '1000-load-profile',
+      ]);
     });
   });
 });

@@ -4,16 +4,17 @@ import { Cancel, CheckCircle, Error, MonitorHeartOutlined } from '@mui/icons-mat
 import { Box, Chip, CircularProgress, Stack, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import SimpleTable from '@root/src/pages/sidepanel/components/SimpleTable';
+import RecentActivity from '@root/src/pages/sidepanel/components/RecentActivity';
 import { appContent } from '@root/src/shared/content/appContent';
 import { TagConfigModel } from '@root/src/shared/models/tagConfigModel';
 import { EventModel } from '@root/src/shared/models/eventModel';
 import { appColors } from '@root/src/theme/palette';
-import { formatLastActivity, getLastActivityTimestamp } from '@root/src/pages/sidepanel/utils/tagActivityHelpers';
 
 interface TagStatusProps {
   tagIsInstalled: boolean;
   tagConfig: TagConfigModel;
   tagActivity: EventModel[];
+  onSeeAllActivity: () => void;
   textContent?: typeof appContent.tagStatus;
 }
 
@@ -112,6 +113,7 @@ const TagStatus: React.FC<TagStatusProps> = ({
   tagIsInstalled,
   tagConfig,
   tagActivity,
+  onSeeAllActivity,
   textContent = appContent.tagStatus,
 }) => {
   const [legacyTag, setLegacyTag] = useState(false);
@@ -124,10 +126,6 @@ const TagStatus: React.FC<TagStatusProps> = ({
       }
     }
   }, [tagConfig]);
-
-  // Calculate last activity time
-  const lastActivityTimestamp = getLastActivityTimestamp(tagActivity);
-  const lastActivityText = formatLastActivity(lastActivityTimestamp);
 
   return (
     <StyledContainer>
@@ -156,6 +154,8 @@ const TagStatus: React.FC<TagStatusProps> = ({
             )}
           </StyledStatusCard>
 
+          <RecentActivity tagActivity={tagActivity} onSeeAll={onSeeAllActivity} />
+
           <StyledTableContainer>
             <SimpleTable
               rows={[
@@ -170,14 +170,6 @@ const TagStatus: React.FC<TagStatusProps> = ({
                   label: textContent.tableLabels.thirdPartyCookies,
                   value: tagConfig?.loadid ? textContent.tableLabels.enabled : textContent.tableLabels.disabled,
                 },
-              ]}
-            />
-          </StyledTableContainer>
-          <StyledTableContainer>
-            <SimpleTable
-              rows={[
-                { label: textContent.tableLabels.lastActivity, value: lastActivityText },
-                { label: textContent.tableLabels.dataCollection, value: textContent.tableLabels.active },
               ]}
             />
           </StyledTableContainer>

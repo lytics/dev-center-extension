@@ -2,13 +2,13 @@ import '@testing-library/jest-dom';
 
 import React from 'react';
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { ThemeProvider } from '@mui/material/styles';
 import { TagConfigModel } from '@root/src/shared/models/tagConfigModel';
 import { EventModel } from '@root/src/shared/models/eventModel';
 import { appTheme } from '@root/src/theme';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import TagStatus from './TagStatus';
 
@@ -45,14 +45,28 @@ describe('TagStatus', () => {
 
   describe('when tag is installed', () => {
     it('renders status header correctly', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={mockTagConfig} tagActivity={mockTagActivity} />);
+      renderWithTheme(
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={true}
+          tagConfig={mockTagConfig}
+          tagActivity={mockTagActivity}
+        />,
+      );
 
       expect(screen.getByText('Status')).toBeInTheDocument();
       expect(screen.getByTestId('MonitorHeartOutlinedIcon')).toBeInTheDocument();
     });
 
     it('shows SDK installed message for current version', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={mockTagConfig} tagActivity={mockTagActivity} />);
+      renderWithTheme(
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={true}
+          tagConfig={mockTagConfig}
+          tagActivity={mockTagActivity}
+        />,
+      );
 
       expect(screen.getByText('Lytics JavaScript SDK Installed')).toBeInTheDocument();
       expect(screen.getByText('v4.2.1')).toBeInTheDocument();
@@ -60,7 +74,14 @@ describe('TagStatus', () => {
     });
 
     it('shows deprecated version warning for legacy tag', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={legacyTagConfig} tagActivity={mockTagActivity} />);
+      renderWithTheme(
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={true}
+          tagConfig={legacyTagConfig}
+          tagActivity={mockTagActivity}
+        />,
+      );
 
       expect(screen.getByText('You are using a deprecated version of the Lytics SDK')).toBeInTheDocument();
       expect(screen.getByText('v2.8.5')).toBeInTheDocument();
@@ -68,7 +89,14 @@ describe('TagStatus', () => {
     });
 
     it('renders configuration table with correct data', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={mockTagConfig} tagActivity={mockTagActivity} />);
+      renderWithTheme(
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={true}
+          tagConfig={mockTagConfig}
+          tagActivity={mockTagActivity}
+        />,
+      );
 
       expect(screen.getByText('Account ID')).toBeInTheDocument();
       expect(screen.getByText('Stream')).toBeInTheDocument();
@@ -87,43 +115,131 @@ describe('TagStatus', () => {
       const configWithoutLoadid = { ...mockTagConfig, loadid: false };
 
       renderWithTheme(
-        <TagStatus tagIsInstalled={true} tagConfig={configWithoutLoadid} tagActivity={mockTagActivity} />,
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={true}
+          tagConfig={configWithoutLoadid}
+          tagActivity={mockTagActivity}
+        />,
       );
 
       expect(screen.getByText('Disabled')).toBeInTheDocument();
     });
 
-    it('renders activity table with Last Activity and Data Collection', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={mockTagConfig} tagActivity={mockTagActivity} />);
+    describe('recent activity', () => {
+      it('shows the newest events first, in place of a last-activity time', () => {
+        renderWithTheme(
+          <TagStatus
+            onSeeAllActivity={vi.fn()}
+            tagIsInstalled={true}
+            tagConfig={mockTagConfig}
+            tagActivity={mockTagActivity}
+          />,
+        );
 
-      expect(screen.getByText('Last Activity')).toBeInTheDocument();
-      expect(screen.getByText('Data Collection')).toBeInTheDocument();
-    });
+        expect(screen.getByText('Recent Activity')).toBeInTheDocument();
+        expect(screen.getAllByText(/Load Profile|Collect Data|Load JS Tag/).map(el => el.textContent)).toEqual([
+          'Load Profile',
+          'Collect Data',
+          'Load JS Tag',
+        ]);
+        expect(screen.queryByText('Last Activity')).not.toBeInTheDocument();
+        expect(screen.queryByText('Data Collection')).not.toBeInTheDocument();
+      });
 
-    it('shows "No activity yet" when tagActivity is empty', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={mockTagConfig} tagActivity={emptyTagActivity} />);
+      it('shows only the three newest events and a See all button with the total', () => {
+        const fiveEvents: EventModel[] = [
+          ...mockTagActivity,
+          { ts: Date.now() - 30 * 1000, type: 'load-pathfora-tag', description: 'Loaded Pathfora' },
+          { ts: Date.now() - 10 * 1000, type: 'load-experience-config', description: 'Loaded experiences' },
+        ];
 
-      expect(screen.getByText('No activity yet')).toBeInTheDocument();
-    });
+        renderWithTheme(
+          <TagStatus
+            onSeeAllActivity={vi.fn()}
+            tagIsInstalled={true}
+            tagConfig={mockTagConfig}
+            tagActivity={fiveEvents}
+          />,
+        );
 
-    it('shows activity timestamp as relative time when activity exists', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={true} tagConfig={mockTagConfig} tagActivity={mockTagActivity} />);
+        expect(screen.getByText('Load Experience Config')).toBeInTheDocument();
+        expect(screen.getByText('Load Pathfora Tag')).toBeInTheDocument();
+        expect(screen.getByText('Load Profile')).toBeInTheDocument();
+        expect(screen.queryByText('Collect Data')).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'See all (5)' })).toBeInTheDocument();
+      });
 
-      // Should show relative time like "a minute ago" or "2 minutes ago"
-      const activityText = screen.getByText(/ago|minute/i);
-      expect(activityText).toBeInTheDocument();
+      it('calls onSeeAllActivity when See all is clicked', () => {
+        const onSeeAllActivity = vi.fn();
+        renderWithTheme(
+          <TagStatus
+            onSeeAllActivity={onSeeAllActivity}
+            tagIsInstalled={true}
+            tagConfig={mockTagConfig}
+            tagActivity={mockTagActivity}
+          />,
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: 'See all (3)' }));
+
+        expect(onSeeAllActivity).toHaveBeenCalledTimes(1);
+      });
+
+      it('expands an event to show its description', () => {
+        renderWithTheme(
+          <TagStatus
+            onSeeAllActivity={vi.fn()}
+            tagIsInstalled={true}
+            tagConfig={mockTagConfig}
+            tagActivity={mockTagActivity}
+          />,
+        );
+
+        fireEvent.click(screen.getByText('Load Profile'));
+
+        expect(screen.getByText('Loaded profile')).toBeInTheDocument();
+      });
+
+      it('shows "No activity yet" and no See all button when there is no activity', () => {
+        renderWithTheme(
+          <TagStatus
+            onSeeAllActivity={vi.fn()}
+            tagIsInstalled={true}
+            tagConfig={mockTagConfig}
+            tagActivity={emptyTagActivity}
+          />,
+        );
+
+        expect(screen.getByText('No activity yet')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /See all/ })).not.toBeInTheDocument();
+      });
     });
   });
 
   describe('when tag is not installed', () => {
     it('shows loading spinner', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={false} tagConfig={mockTagConfig} tagActivity={emptyTagActivity} />);
+      renderWithTheme(
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={false}
+          tagConfig={mockTagConfig}
+          tagActivity={emptyTagActivity}
+        />,
+      );
 
       expect(screen.getByRole('progressbar')).toBeInTheDocument();
     });
 
     it('shows searching message', () => {
-      renderWithTheme(<TagStatus tagIsInstalled={false} tagConfig={mockTagConfig} tagActivity={emptyTagActivity} />);
+      renderWithTheme(
+        <TagStatus
+          onSeeAllActivity={vi.fn()}
+          tagIsInstalled={false}
+          tagConfig={mockTagConfig}
+          tagActivity={emptyTagActivity}
+        />,
+      );
 
       expect(screen.getByText('Searching for Lytics JavaScript SDK')).toBeInTheDocument();
       expect(screen.getByTestId('ErrorIcon')).toBeInTheDocument();

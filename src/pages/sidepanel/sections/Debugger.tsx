@@ -9,6 +9,12 @@ import TagConfig from '@root/src/pages/sidepanel/sections/TagConfig';
 import { TagConfigModel } from '@root/src/shared/models/tagConfigModel';
 import { appContent } from '@root/src/shared/content/appContent';
 
+/** Tab indexes, so other views can open a specific Debug tab. */
+export const DEBUGGER_TABS = {
+  configuration: 0,
+  activity: 1,
+} as const;
+
 interface DebuggerProps {
   tagIsInstalled: boolean;
   tagConfig: TagConfigModel;
@@ -31,10 +37,10 @@ const Debugger: React.FC<DebuggerProps> = ({ tagIsInstalled, tagConfig, getter, 
       <SectionHeader icon={<DebugIcon />} title={appContent.sectionHeaders.debug} />
       <TabNavigation tabs={tabs} value={getter} onChange={handleSetTab} />
       <Box flexGrow={1} width={'100%'} overflow={'auto'} sx={{ height: 0, paddingTop: '0.75rem' }}>
-        <CustomTabPanel value={getter} index={0}>
+        <CustomTabPanel value={getter} index={DEBUGGER_TABS.configuration}>
           <TagConfig tagConfig={tagConfig} />
         </CustomTabPanel>
-        <CustomTabPanel value={getter} index={1}>
+        <CustomTabPanel value={getter} index={DEBUGGER_TABS.activity}>
           <TagActivity />
         </CustomTabPanel>
       </Box>
