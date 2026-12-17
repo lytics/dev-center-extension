@@ -67,6 +67,19 @@ describe('AutoDetectionIndicator', () => {
       expect(domainLink).toBeInTheDocument();
       expect(domainLink).toHaveStyle('text-decoration: underline');
     });
+
+    it('should keep long domains apart from the title and truncate them', () => {
+      const longDomain = 'a-very-long-subdomain.example-company-apps.com';
+      render(<AutoDetectionIndicator currentDomain={longDomain} />);
+
+      const title = screen.getByText(appContent.autoDetection.autoDetectedTitle);
+      const domainLink = screen.getByText(longDomain);
+
+      expect(title).toHaveStyle({ flexShrink: '0', whiteSpace: 'nowrap' });
+      expect(domainLink).toHaveStyle({ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' });
+      expect(domainLink).toHaveAttribute('title', longDomain);
+      expect(title.parentElement).toHaveStyle({ gap: '16px' });
+    });
   });
 
   describe('User Interactions', () => {

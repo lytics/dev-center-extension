@@ -22,9 +22,31 @@ const StyledIndicatorCard = styled(Stack)(({ theme }) => ({
   },
 }));
 
+const StyledRow = styled(Stack)(({ theme }) => ({
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: theme.spacing(2),
+  minWidth: 0,
+}));
+
+const StyledTitle = styled(Typography)(() => ({
+  fontWeight: appColors.common.fontWeight.medium,
+  color: appColors.neutral[900],
+  flexShrink: 0,
+  whiteSpace: 'nowrap',
+}));
+
 const StyledDomainLink = styled(Typography)(() => ({
+  color: appColors.common.colors.autoDetection.domain,
+  fontWeight: appColors.common.fontWeight.bold,
   textDecoration: 'underline',
   cursor: 'pointer',
+  // Long domains truncate instead of crowding the title; the full domain is in the tooltip.
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
   '&:hover': {
     textDecoration: 'underline',
     opacity: 0.8,
@@ -37,21 +59,18 @@ export const AutoDetectionIndicator = ({
 }: AutoDetectionIndicatorProps): JSX.Element => {
   return (
     <StyledIndicatorCard>
-      <Stack direction="row" alignItems="center" justifyContent="space-between">
-        <Typography variant="body2" fontWeight={appColors.common.fontWeight.medium} color={appColors.neutral[900]}>
-          {textContent.autoDetectedTitle}
-        </Typography>
+      <StyledRow>
+        <StyledTitle variant="body2">{textContent.autoDetectedTitle}</StyledTitle>
 
         <StyledDomainLink
           variant="body2"
-          color={appColors.common.colors.autoDetection.domain}
-          fontWeight={appColors.common.fontWeight.bold}
+          title={currentDomain}
           onClick={() => {
             chrome.tabs.create({ url: `https://${currentDomain}` });
           }}>
           {currentDomain}
         </StyledDomainLink>
-      </Stack>
+      </StyledRow>
     </StyledIndicatorCard>
   );
 };
