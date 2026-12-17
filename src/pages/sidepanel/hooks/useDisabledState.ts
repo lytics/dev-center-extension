@@ -5,7 +5,7 @@ interface UseDisabledStateOptions {
 }
 
 export const useDisabledState = (options: UseDisabledStateOptions = {}) => {
-  const { documentationUrl = 'https://docs.lytics.com/docs/lytics-javascript-tag#installation' } = options;
+  const { documentationUrl = 'https://www.contentstack.com/docs/lytics/lytics-javascript-tag#installation' } = options;
 
   const handleDocClick = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {

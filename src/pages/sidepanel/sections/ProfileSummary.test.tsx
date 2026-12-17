@@ -26,6 +26,14 @@ vi.mock('@root/src/pages/sidepanel/sections/profile/Attributes', () => ({
   ),
 }));
 
+vi.mock('@root/src/pages/sidepanel/sections/profile/ContentRecommendations', () => ({
+  default: ({ accountId, uid }) => (
+    <div data-testid="content-recommendations">
+      account:{accountId ?? 'none'} uid:{uid ?? 'none'}
+    </div>
+  ),
+}));
+
 vi.mock('@root/src/pages/sidepanel/sections/profile/BehaviorMetrics', () => ({
   default: ({ metrics }) => <div data-testid="behavior-metrics">{metrics.length} metrics</div>,
 }));
@@ -198,6 +206,22 @@ describe('ProfileSummary', () => {
       renderWithTheme(<ProfileSummary profile={profileWithoutSegments} />);
 
       expect(screen.getByTestId('profile-header')).toHaveTextContent('completeness:none');
+    });
+  });
+
+  describe('content recommendations', () => {
+    it('asks for recommendations with the account ID and the visitor ID the tag added', () => {
+      const profile = { data: { _uid: 'uid-1', user: { _id: 'test-id' } } };
+
+      renderWithTheme(<ProfileSummary profile={profile} accountId="acct-1" />);
+
+      expect(screen.getByTestId('content-recommendations')).toHaveTextContent('account:acct-1 uid:uid-1');
+    });
+
+    it('passes no visitor ID when the profile has none', () => {
+      renderWithTheme(<ProfileSummary profile={{ data: { user: { _id: 'test-id' } } }} accountId="acct-1" />);
+
+      expect(screen.getByTestId('content-recommendations')).toHaveTextContent('uid:none');
     });
   });
 

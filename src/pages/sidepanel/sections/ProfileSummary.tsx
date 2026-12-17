@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Box } from '@mui/material';
 import ProfileHeader from '@root/src/pages/sidepanel/sections/profile/ProfileHeader';
 import AudienceMembership from '@root/src/pages/sidepanel/sections/profile/AudienceMembership';
+import ContentRecommendations from '@root/src/pages/sidepanel/sections/profile/ContentRecommendations';
 import Attributes from '@root/src/pages/sidepanel/sections/profile/Attributes';
 import BehaviorMetrics from '@root/src/pages/sidepanel/sections/profile/BehaviorMetrics';
 import Interests from '@root/src/pages/sidepanel/sections/profile/Interests';
@@ -9,9 +10,11 @@ import ProfileMetadata from '@root/src/pages/sidepanel/sections/profile/ProfileM
 import { getProfileAttributes } from '@root/src/pages/sidepanel/utils/profileAttributes';
 interface ProfileSummaryTabProps {
   profile: any;
+  /** The account ID from the tag's config, for content recommendations. */
+  accountId?: string;
 }
 
-const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
+const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile, accountId }) => {
   const [hasContent, setHasContent] = useState(false);
   const [scores, setScores] = useState([]);
 
@@ -78,6 +81,10 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
 
   const attributes = useMemo(() => getProfileAttributes(profile?.data?.user), [profile?.data?.user]);
 
+  // tagLink adds the visitor's _uid to the profile it sends
+  const rawVisitorId = profile?.data?._uid ?? profile?.data?.user?._uid;
+  const visitorId = typeof rawVisitorId === 'string' && rawVisitorId !== '' ? rawVisitorId : undefined;
+
   const audiences = useMemo<string[]>(() => {
     const segments = profile?.data?.user?.segments;
     return Array.isArray(segments) ? segments : [];
@@ -123,6 +130,8 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
       )}
 
       <Interests hasData={hasContent} interests={interestsArray} />
+
+      <ContentRecommendations accountId={accountId} uid={visitorId} />
 
       <ProfileMetadata lastUpdated={lastUpdatedText} />
     </Box>

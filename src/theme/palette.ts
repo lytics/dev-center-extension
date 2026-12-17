@@ -70,6 +70,12 @@ const appColors = {
         border: '#516EFF', // Auto-detection border
         domain: '#0A64FF', // Domain text color
       },
+      // Check results (content health), on white. Each passes WCAG AA (4.5:1) against it.
+      status: {
+        pass: '#15803D',
+        warn: '#B45309',
+        fail: '#B91C1C',
+      },
       // JSON viewer syntax colors, shown on darkPanel. Each passes WCAG AA (4.5:1) against it.
       jsonViewer: {
         key: '#9CDCFE', // Keys and braces

@@ -84,10 +84,20 @@ export const appContent = {
     autoDetectedTitle: 'Auto-detected',
   },
 
+  // BottomNavigation Component
+  navigation: {
+    status: 'Status',
+    debug: 'Debug',
+    profile: 'Profile',
+    content: 'Content',
+    personalization: 'Personalization',
+  },
+
   // Section Headers
   sectionHeaders: {
     debug: 'Debug',
     profile: 'Profile',
+    content: 'Content',
     personalization: 'Personalization',
   },
 
@@ -130,7 +140,7 @@ export const appContent = {
 
   // External Links
   externalLinks: {
-    chromeExtensionDocs: 'https://docs.lytics.com/docs/chrome-extension',
+    chromeExtensionDocs: 'https://www.contentstack.com/docs/lytics/chrome-extension',
   },
 
   // ProfileHeader Component
@@ -145,6 +155,120 @@ export const appContent = {
   audienceMembership: {
     title: 'Audience Membership',
     emptyText: 'No audiences available for this profile.',
+    chipAriaLabelSuffix: 'audience',
+  },
+
+  // Content page: the document Lytics keeps for the current page
+  contentPage: {
+    loadingLabel: "Loading this page's document",
+    openInLytics: 'Open in Lytics',
+    openInLyticsAriaLabel: 'Open this document in Lytics',
+    imageAlt: "The page's main image",
+    firstSeenLabel: 'First seen',
+    lastFetchedLabel: 'Last fetched',
+    enrichedLabel: 'Enriched',
+    noAccountTitle: 'Waiting for the tag',
+    noAccountBody: "The tag hasn't sent its config yet, so the Lytics account for this page isn't known.",
+    notFoundTitle: 'Not in the Content Index',
+    notFoundBody:
+      'Lytics has no document for this page yet. It adds pages as it reads the URLs the tag collects, or you can analyze a URL from the Content Index.',
+    contentIndexLinkText: 'Open the Content Index',
+    unsupportedUrlTitle: "Lytics can't look up this page",
+    unsupportedUrlBody:
+      'Lytics keeps documents only for public web pages, so addresses such as localhost or ones with a port number have none.',
+    unknownAccountTitle: "Lytics doesn't know this account",
+    unknownAccountBody: "The account ID in the tag's config didn't match a Lytics account.",
+    failedTitle: "Couldn't load this page's document",
+    failedBody: "Lytics didn't answer as expected.",
+    retryLabel: 'Try again',
+  },
+
+  // ContentHealth Component: the checks the Lytics app runs on a document
+  contentHealth: {
+    title: 'Content health',
+    readyHeadline: 'Ready to recommend.',
+    allPassDetail: 'All {count} content checks pass.',
+    oneProblemDetail: '{count} other checks pass.',
+    manyProblemsHeadline: '{count} things to fix.',
+    manyProblemsDetail: '{passed} of {total} checks pass.',
+    waitingHeadline: 'Not checked yet.',
+    waitingDetail: 'Checks run after Lytics first reads the page. Topics and the image appear once it has.',
+    unreadableHeadline: "Lytics can't read this page.",
+    unreadableDetail: "It stopped trying after the page failed to load, so the page's topics and image won't update.",
+    checksLabel: 'Content checks',
+    statusLabels: {
+      pass: 'Passing',
+      warn: 'Needs attention',
+      fail: 'Failing',
+    },
+    checks: {
+      fetched: 'Fetched',
+      fetchedDetail: 'HTTP {status}',
+      notFetched: 'Not fetched yet',
+      fetchFailed: 'Fetch failed',
+      fetchFailedDetail: 'Last answered {status}',
+      couldNotConnect: "Couldn't connect",
+      enriched: 'Enriched',
+      enrichedDetail: 'By {sources}',
+      notEnriched: 'Not enriched yet',
+      imageFound: 'Image found',
+      noImage: 'No image',
+      topics: '{count} topics',
+      oneTopic: '1 topic',
+      noTopics: 'No topics',
+      topicsEnough: 'Enough to recommend it',
+      topicsTooFew: 'Recommendations work best with {min} or more',
+      inCollections: 'In {count} collections',
+      inOneCollection: 'In 1 collection',
+      notInCollection: 'Not in any collection',
+      description: 'Description',
+      descriptionDetail: '{length} characters',
+      shortDescription: 'Description is short ({length} characters)',
+      noDescription: 'No description',
+      descriptionHint: 'Aim for {min} or more characters',
+    },
+  },
+
+  // Topics on the Content page (shown with the Interests component)
+  documentTopics: {
+    title: "What it's about",
+    emptyMessage: "Lytics hasn't found topics for this page yet.",
+    learnMoreText: 'Learn more',
+    learnMoreUrl: 'https://www.contentstack.com/docs/lytics/topics-and-supertopics',
+    learnMoreAriaLabel: 'Learn more about topics',
+  },
+
+  // Collections on the Content page (shown with the AudienceMembership component)
+  documentCollections: {
+    title: 'Collections',
+    emptyText: 'Not in any collection.',
+    chipAriaLabelSuffix: 'collection',
+  },
+
+  // ContentRecommendations Component (Profile page)
+  contentRecommendations: {
+    title: 'Content Recommendations',
+    description: 'What Lytics would recommend to this visitor now.',
+    loadingLabel: 'Loading recommendations',
+    emptyMessage: 'No recommendations for this visitor yet.',
+    noVisitorId: "This profile has no visitor ID (_uid), so there's no one to ask Lytics about.",
+    notEnabled: "Content recommendations aren't on for this account.",
+    unauthorized:
+      "This account doesn't take recommendation requests from the extension. It needs public access and public recommendations turned on, and an account that only allows its own domains turns away requests from anywhere else.",
+    modelNotReady: "Lytics hasn't built recommendations for this account yet.",
+    rateLimited: 'Lytics is getting too many requests. Try again in a minute.',
+    unknownAccount: "The account ID in the tag's config didn't match a Lytics account.",
+    failed: "Couldn't load recommendations.",
+    retryLabel: 'Try again',
+    confidenceLabel: 'Confidence',
+    confidenceHint: "How closely the page matches this visitor's interests, from 0 to 1",
+    visitedLabel: 'Visited',
+    imageAlt: '',
+    showAllLabel: 'Show all',
+    showLessLabel: 'Show less',
+    learnMoreText: 'Learn more',
+    learnMoreUrl: 'https://www.contentstack.com/docs/lytics/guide-content-recommendations',
+    learnMoreAriaLabel: 'Learn more about content recommendations',
   },
 
   // NoProfileState Component
@@ -165,7 +289,7 @@ export const appContent = {
     description:
       'You may have more attributes available for personalization. Review documentation on how to configure which attributes are surfaced to the web.',
     learnMoreText: 'Learn more',
-    learnMoreUrl: 'https://docs.lytics.com/docs/developer-attributes',
+    learnMoreUrl: 'https://www.contentstack.com/docs/lytics/developer-attributes',
     learnMoreAriaLabel: 'Learn more about configuring attributes',
     emptyMessage: 'This profile has no attributes shared with the web.',
     emptyValue: '—',
@@ -184,7 +308,7 @@ export const appContent = {
     emptyMessage:
       'Interests are not currently shared for this account. You can share them to make them available in this tool.',
     learnMoreText: 'Learn more',
-    learnMoreUrl: 'https://docs.lytics.com/docs/personalization-api#allowlist-fields-for-public-api',
+    learnMoreUrl: 'https://www.contentstack.com/docs/lytics/personalization-api#allowlist-fields-for-public-api',
     learnMoreAriaLabel: 'Learn more about sharing interests',
   },
 
@@ -203,3 +327,9 @@ export const appContent = {
 
 // Type for accessing content with autocomplete
 export type AppContent = typeof appContent;
+
+/**
+ * A content section's shape with its strings widened, so a component can be given other text of the same shape
+ * (appContent's strings are literal types because of `as const`).
+ */
+export type TextContent<T> = { readonly [K in keyof T]: T[K] extends string ? string : TextContent<T[K]> };

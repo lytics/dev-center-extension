@@ -2,11 +2,11 @@ import React from 'react';
 import { Box, Stack, Typography, Chip } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { appColors } from '@root/src/theme/palette';
-import { appContent } from '@root/src/shared/content/appContent';
+import { appContent, TextContent } from '@root/src/shared/content/appContent';
 
 interface AudienceMembershipProps {
   audiences: string[];
-  textContent?: typeof appContent.audienceMembership;
+  textContent?: TextContent<typeof appContent.audienceMembership>;
 }
 
 const Container = styled(Box)(({ theme }) => ({
@@ -73,7 +73,7 @@ export const AudienceMembership = ({
       {audiences.length > 0 ? (
         <AudienceChipsContainer>
           {audiences.map((audience, index) => (
-            <StyledChip key={index} label={audience} aria-label={`${audience} audience`} />
+            <StyledChip key={index} label={audience} aria-label={`${audience} ${textContent.chipAriaLabelSuffix}`} />
           ))}
         </AudienceChipsContainer>
       ) : (
