@@ -148,12 +148,20 @@ class TagLinkInternal {
       return undefined;
     }
 
-    // Only walk plain data (object literals / arrays). Anything else - DOM nodes, Window,
-    // class instances, Map/Set, etc. - can reach huge or exotic graphs (e.g. a DOM element's
-    // ownerDocument/parentNode chain), so skip it rather than cloning it.
-    const proto = Object.getPrototypeOf(value);
-    const isPlainObject = proto === Object.prototype || proto === null;
-    if (!Array.isArray(value) && !isPlainObject) {
+    // Walk arrays and ordinary object data, including class instances: jstag's entity is one, and
+    // JSON.stringify serializes those too. Skip everything else - DOM nodes, Window, Map/Set, promises,
+    // etc. report a different tag and can reach huge or exotic graphs (e.g. a DOM element's
+    // ownerDocument/parentNode chain).
+    let tag: string;
+    try {
+      tag = Object.prototype.toString.call(value);
+    } catch {
+      return undefined; // cross-origin object
+    }
+    if (tag === '[object Date]') {
+      return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    }
+    if (!Array.isArray(value) && tag !== '[object Object]') {
       return undefined;
     }
 
@@ -162,8 +170,9 @@ class TagLinkInternal {
 
     if (Array.isArray(value)) return value.map(v => this.safeClone(v, seen));
 
+    // Own enumerable keys only, like JSON.stringify (a class's methods and getters live on its prototype)
     const out: Record<string, any> = {};
-    for (const key in value) {
+    for (const key of Object.keys(value)) {
       try {
         const v = value[key];
         if (typeof v !== 'function') out[key] = this.safeClone(v, seen);

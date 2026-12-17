@@ -106,4 +106,54 @@ describe('tagLink', () => {
 
     expect(configEvents).toHaveLength(1);
   });
+
+  test("sends the visitor's profile even though the tag's entity is a class instance", async () => {
+    // jstag hands entityReady an instance of its own Entity class, not an object literal
+    class Entity {
+      data: Record<string, unknown>;
+      constructor(data: Record<string, unknown>) {
+        this.data = data;
+      }
+      describe(): string {
+        return 'entity';
+      }
+    }
+    const entity = new Entity({
+      user: {
+        email_domain: 'example.com',
+        segments: ['all', 'known_users'],
+        _modified: new Date('2026-06-01T00:00:00Z'),
+      },
+      experiences: [],
+      anchor: document.createElement('div'),
+    });
+    testWindow.jstag = {
+      config: { cid: ['abc123'] },
+      isLoaded: true,
+      call: vi.fn((event: string, cb: (value: unknown) => void) => {
+        if (event === 'entityReady') cb(entity);
+      }),
+      getid: vi.fn((cb: (id: string) => void) => cb('uid-1')),
+    };
+    const entityEvents: string[] = [];
+    const onEntity = (event: Event) => entityEvents.push((event as CustomEvent).detail.data);
+    document.addEventListener('entity', onEntity);
+
+    try {
+      await loadTagLink();
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      document.removeEventListener('entity', onEntity);
+    }
+
+    expect(entityEvents).toHaveLength(1);
+    expect(JSON.parse(entityEvents[0])).toEqual({
+      data: {
+        user: { email_domain: 'example.com', segments: ['all', 'known_users'], _modified: '2026-06-01T00:00:00.000Z' },
+        experiences: [],
+        // DOM nodes are still left out
+        _uid: 'uid-1',
+      },
+    });
+  });
 });
