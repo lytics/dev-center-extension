@@ -74,7 +74,13 @@ describe('AnalyzePage', () => {
   describe('without a token', () => {
     it("keeps a token once Lytics says it's for the page's account", async () => {
       const fetchSpy = mockFetch(
-        jsonResponse(200, { status: 200, data: [{ id: 'acct', aid: 7, name: 'Acme', parent_id: 'acct' }] }),
+        jsonResponse(200, {
+          status: 200,
+          data: {
+            account: { aid: 7, id: 'acct', name: 'Acme' },
+            credential: { type: 'api_token', expires: '2099-03-01T12:00:00Z' },
+          },
+        }),
       );
       renderCard();
 
@@ -85,12 +91,13 @@ describe('AnalyzePage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
 
       expect(await screen.findByText('Using a token for Acme.')).toBeInTheDocument();
+      expect(screen.getByText('It expires Mar 1, 2099.')).toBeInTheDocument();
       expect(tokens.store.connect).toHaveBeenCalledWith(
         'acct',
-        expect.objectContaining({ token: 'token-abc', accountName: 'Acme' }),
+        expect.objectContaining({ token: 'token-abc', accountName: 'Acme', expires: '2099-03-01T12:00:00Z' }),
       );
       expect(fetchSpy).toHaveBeenCalledWith(
-        'https://api.lytics.io/api/account',
+        'https://api.lytics.io/v2/whoami',
         expect.objectContaining({ headers: { Authorization: 'token-abc' } }),
       );
       expect(screen.queryByLabelText('Lytics API token')).not.toBeInTheDocument();
@@ -98,6 +105,7 @@ describe('AnalyzePage', () => {
 
     it('keeps a Content Manager token that Lytics matches to the account through its content settings', async () => {
       mockFetch(
+        jsonResponse(404, { status: 404, message: 'Not Found' }),
         jsonResponse(403, { status: 403, message: 'Forbidden' }),
         jsonResponse(200, { status: 200, data: [{ id: 'cfg-1', aid: 7, account_id: 'acct' }] }),
       );
@@ -113,7 +121,11 @@ describe('AnalyzePage', () => {
     });
 
     it("won't keep a token it can't check", async () => {
-      mockFetch(jsonResponse(403, { status: 403, message: 'Forbidden' }), jsonResponse(200, { status: 200, data: [] }));
+      mockFetch(
+        jsonResponse(404, { status: 404, message: 'Not Found' }),
+        jsonResponse(403, { status: 403, message: 'Forbidden' }),
+        jsonResponse(200, { status: 200, data: [] }),
+      );
       renderCard();
 
       connectWith('token-abc');
@@ -125,7 +137,7 @@ describe('AnalyzePage', () => {
     });
 
     it("won't keep a token for another account", async () => {
-      mockFetch(jsonResponse(200, { status: 200, data: [{ id: 'other', name: 'Other Co' }] }));
+      mockFetch(jsonResponse(200, { status: 200, data: { account: { id: 'other', name: 'Other Co' } } }));
       renderCard();
 
       connectWith('token-abc');
@@ -192,6 +204,15 @@ describe('AnalyzePage', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Analyze this page' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent("This token can't change content.");
+    });
+
+    it('says when the token has expired', () => {
+      tokens.reset({ acct: { ...connected.acct, expires: '2020-01-15T12:00:00Z' } });
+      renderCard();
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'It expired Jan 15, 2020: disconnect it and connect a new one.',
+      );
     });
 
     it('forgets the token on Disconnect', async () => {

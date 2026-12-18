@@ -204,6 +204,8 @@ export const appContent = {
     cancelLabel: 'Cancel',
     connectedAs: 'Using a token for {account}.',
     connectedAsUnnamed: 'Using a token for this account.',
+    expiresOn: 'It expires {date}.',
+    expiredOn: 'It expired {date}: disconnect it and connect a new one.',
     disconnectLabel: 'Disconnect',
     tokenProblems: {
       rejected: "Lytics didn't accept this token. Check that it's complete and hasn't expired.",

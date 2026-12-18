@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { TokenAccount, verifyTokenForAccount } from '@root/src/pages/sidepanel/api/lyticsAccountApi';
+import { TokenIdentity, verifyTokenForAccount } from '@root/src/pages/sidepanel/api/lyticsAccountApi';
 import { analyzeContentPage } from '@root/src/pages/sidepanel/api/lyticsContentApi';
 import { contentDocumentQueryKey } from '@root/src/pages/sidepanel/hooks/query-hooks/useContentDocument';
 import { lyticsTokenStore, LyticsTokenConnection } from '@root/src/shared/storages/tokenStorage';
@@ -25,11 +25,16 @@ export const useLyticsToken = (accountId?: string): LyticsTokenState => {
 
 /** Checks a token against Lytics and keeps it for the account if it acts on that account. */
 export const useConnectLyticsToken = (accountId: string) =>
-  useMutation<TokenAccount, Error, string>({
+  useMutation<TokenIdentity, Error, string>({
     mutationFn: async token => {
-      const account = await verifyTokenForAccount(token, accountId);
-      await lyticsTokenStore.connect(accountId, { token, accountName: account.name, connectedAt: Date.now() });
-      return account;
+      const identity = await verifyTokenForAccount(token, accountId);
+      await lyticsTokenStore.connect(accountId, {
+        token,
+        accountName: identity.account.name,
+        expires: identity.expires,
+        connectedAt: Date.now(),
+      });
+      return identity;
     },
   });
 

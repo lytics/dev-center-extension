@@ -2,6 +2,7 @@ import React, { useId, useState } from 'react';
 import { Box, Button, Link, Stack, TextField, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useQueryClient } from '@tanstack/react-query';
+import { isPast, parseISO } from 'date-fns';
 import {
   getTokenProblem,
   TokenAccountMismatchError,
@@ -10,9 +11,9 @@ import {
 import { AnalyzeProblem, getAnalyzeProblem } from '@root/src/pages/sidepanel/api/lyticsContentApi';
 import { contentDocumentQueryKey } from '@root/src/pages/sidepanel/hooks/query-hooks/useContentDocument';
 import { useAnalyzePage, useConnectLyticsToken, useLyticsToken } from '@root/src/pages/sidepanel/hooks/useLyticsToken';
-import { fillTemplate } from '@root/src/pages/sidepanel/utils/contentFormat';
+import { fillTemplate, formatDocumentDate } from '@root/src/pages/sidepanel/utils/contentFormat';
 import { LYTICS_APP_URL } from '@root/src/shared/lyticsUrls';
-import { lyticsTokenStore } from '@root/src/shared/storages/tokenStorage';
+import { lyticsTokenStore, LyticsTokenConnection } from '@root/src/shared/storages/tokenStorage';
 import { appColors } from '@root/src/theme/palette';
 import { appContent, TextContent } from '@root/src/shared/content/appContent';
 
@@ -146,6 +147,12 @@ const StyledFooter = styled(Stack)(({ theme }) => ({
   borderTop: `1px solid ${appColors.neutral[100]}`,
 }));
 
+const StyledFooterText = styled(Stack)(({ theme }) => ({
+  flex: 1,
+  minWidth: 0,
+  gap: theme.spacing(0.25),
+}));
+
 const tokenProblemText = (error: Error, textContent: AnalyzePageText): string => {
   if (error instanceof TokenAccountMismatchError) {
     return error.tokenAccountName
@@ -207,7 +214,19 @@ export const AnalyzePage = ({
     queryClient.invalidateQueries({ queryKey: contentDocumentQueryKey(accountId, pageUrl) });
   };
 
-  const renderConnected = (token: string, accountName?: string): JSX.Element => (
+  const renderExpiry = (expires?: string): JSX.Element | null => {
+    const date = formatDocumentDate(expires);
+    if (!expires || !date) return null;
+    return isPast(parseISO(expires)) ? (
+      <StyledMessage role="alert" tone="fail">
+        {fillTemplate(textContent.expiredOn, { date })}
+      </StyledMessage>
+    ) : (
+      <StyledText>{fillTemplate(textContent.expiresOn, { date })}</StyledText>
+    );
+  };
+
+  const renderConnected = ({ token, accountName, expires }: LyticsTokenConnection): JSX.Element => (
     <>
       <StyledActions>
         <StyledPrimaryButton
@@ -238,11 +257,14 @@ export const AnalyzePage = ({
         </StyledMessage>
       )}
       <StyledFooter>
-        <StyledText>
-          {accountName
-            ? fillTemplate(textContent.connectedAs, { account: accountName })
-            : textContent.connectedAsUnnamed}
-        </StyledText>
+        <StyledFooterText>
+          <StyledText>
+            {accountName
+              ? fillTemplate(textContent.connectedAs, { account: accountName })
+              : textContent.connectedAsUnnamed}
+          </StyledText>
+          {renderExpiry(expires)}
+        </StyledFooterText>
         <StyledTextButton size="small" onClick={handleDisconnect}>
           {textContent.disconnectLabel}
         </StyledTextButton>
@@ -302,7 +324,7 @@ export const AnalyzePage = ({
     <StyledCard component="section" aria-label={textContent.title}>
       <StyledTitle variant="h3">{textContent.title}</StyledTitle>
       <StyledText>{isInIndex ? textContent.knownPageDescription : textContent.newPageDescription}</StyledText>
-      {connection ? renderConnected(connection.token, connection.accountName) : renderDisconnected()}
+      {connection ? renderConnected(connection) : renderDisconnected()}
     </StyledCard>
   );
 };

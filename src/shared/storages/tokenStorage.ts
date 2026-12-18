@@ -5,6 +5,8 @@ export interface LyticsTokenConnection {
   token: string;
   /** The account's name, if the token could read it when it was checked. */
   accountName?: string;
+  /** When the token expires (RFC 3339), if Lytics said. */
+  expires?: string;
   connectedAt: number;
 }
 

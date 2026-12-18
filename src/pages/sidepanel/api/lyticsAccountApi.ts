@@ -21,6 +21,13 @@ export interface TokenAccount {
   name?: string;
 }
 
+/** Who a token is: the account it acts on, and when it expires. */
+export interface TokenIdentity {
+  account: TokenAccount;
+  /** When the token expires (RFC 3339). Only known from whoami, and absent for a token that never expires. */
+  expires?: string;
+}
+
 /** Why a token can't be used for the page's account. */
 export type TokenProblem = 'rejected' | 'no-permission' | 'other-account' | 'unverifiable' | 'failed';
 
@@ -80,15 +87,28 @@ const accountFromContentConfigs = (configs: JsonRecord[]): TokenAccount | undefi
   return id ? { id, aid: asNumber(config.aid) } : undefined;
 };
 
+/** From GET /v2/whoami: `{ data: { account: { id, aid, name }, credential: { expires } } }`. */
+const identityFromWhoami = (body: unknown): TokenIdentity | undefined => {
+  const data = isRecord(body) && isRecord(body.data) ? body.data : undefined;
+  const account = data && isRecord(data.account) ? data.account : undefined;
+  const id = account && asString(account.id);
+  if (!data || !account || !id) return undefined;
+  const credential = isRecord(data.credential) ? data.credential : undefined;
+  return {
+    account: { id, aid: asNumber(account.aid), name: asString(account.name) },
+    expires: credential && asString(credential.expires),
+  };
+};
+
 /**
- * The account a token acts on.
+ * The account a token acts on, from what the token can read.
  *
  * Reading the account needs a role with account access, which among roles a token can have only Admin has.
  * For other tokens (Lytics answers 403), the account's supertopic configs say which account they belong to;
  * a Content Manager token can read those. A token that can read neither, or whose account has no supertopic
  * config, can't be checked.
  */
-export const fetchTokenAccount = async (token: string, { signal }: RequestOptions = {}): Promise<TokenAccount> => {
+const fetchAccountFromReadableData = async (token: string, signal?: AbortSignal): Promise<TokenAccount> => {
   try {
     const account = accountFromList(listData(await getJson('/api/account', token, signal)));
     if (account) return account;
@@ -101,6 +121,21 @@ export const fetchTokenAccount = async (token: string, { signal }: RequestOption
   return account;
 };
 
+/**
+ * Who a token is. GET /v2/whoami answers for any valid token, whatever its roles, with the account's name and
+ * the token's expiry. Where Lytics doesn't have it yet, or answers in a shape this doesn't know, the check
+ * falls back to what the token can read, which also gives the definite answer for a token Lytics refuses.
+ */
+export const fetchTokenIdentity = async (token: string, { signal }: RequestOptions = {}): Promise<TokenIdentity> => {
+  try {
+    const identity = identityFromWhoami(await getJson('/v2/whoami', token, signal));
+    if (identity) return identity;
+  } catch (error) {
+    if (signal?.aborted) throw error;
+  }
+  return { account: await fetchAccountFromReadableData(token, signal) };
+};
+
 /** Whether a token's account is the one the tag names. Tags name it by ID, or older ones by numeric ID. */
 export const isSameAccount = (account: TokenAccount, accountId: string): boolean =>
   account.id === accountId || (account.aid !== undefined && String(account.aid) === accountId);
@@ -110,12 +145,12 @@ export const verifyTokenForAccount = async (
   token: string,
   accountId: string,
   options: RequestOptions = {},
-): Promise<TokenAccount> => {
-  const account = await fetchTokenAccount(token, options);
-  if (!isSameAccount(account, accountId)) {
-    throw new TokenAccountMismatchError(account.name);
+): Promise<TokenIdentity> => {
+  const identity = await fetchTokenIdentity(token, options);
+  if (!isSameAccount(identity.account, accountId)) {
+    throw new TokenAccountMismatchError(identity.account.name);
   }
-  return account;
+  return identity;
 };
 
 export const getTokenProblem = (error: unknown): TokenProblem => {
