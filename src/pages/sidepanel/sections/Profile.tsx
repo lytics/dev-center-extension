@@ -16,6 +16,8 @@ interface ProfileTabProps {
   profileIsLoading: boolean;
   /** The tag's config has entity.preload set to false. */
   preloadDisabled?: boolean;
+  /** The account ID from the tag's config, for content recommendations. */
+  accountId?: string;
   getter: number;
   setter: Dispatch<SetStateAction<number>>;
 }
@@ -24,7 +26,14 @@ const StyledLoading = styled(Box)(({ theme }) => ({
   margin: theme.spacing(2),
 }));
 
-const Profile: React.FC<ProfileTabProps> = ({ profileIsLoading, profile, preloadDisabled = false, getter, setter }) => {
+const Profile: React.FC<ProfileTabProps> = ({
+  profileIsLoading,
+  profile,
+  preloadDisabled = false,
+  accountId,
+  getter,
+  setter,
+}) => {
   const profileLoaded = hasProfileData(profile);
 
   const handleSetTab = (event: React.SyntheticEvent, newValue: number) => {
@@ -47,7 +56,7 @@ const Profile: React.FC<ProfileTabProps> = ({ profileIsLoading, profile, preload
               <CircularProgress color="secondary" />
             </StyledLoading>
           ) : profileLoaded ? (
-            <ProfileSummary profile={profile} />
+            <ProfileSummary profile={profile} accountId={accountId} />
           ) : (
             <NoProfileState preloadDisabled={preloadDisabled} />
           )}

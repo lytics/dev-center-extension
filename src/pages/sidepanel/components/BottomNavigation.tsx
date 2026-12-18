@@ -1,13 +1,15 @@
 import React from 'react';
 
-import { AutoFixHighOutlined, MonitorHeart, Person, PestControlOutlined } from '@mui/icons-material';
+import { ArticleOutlined, AutoFixHighOutlined, MonitorHeart, Person, PestControlOutlined } from '@mui/icons-material';
 import { BottomNavigation, BottomNavigationAction, Tooltip } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { appColors } from '@root/src/theme/palette';
+import { appContent } from '@root/src/shared/content/appContent';
 
 interface BottomNavProps {
   value: string;
   onChange: (newValue: string) => void;
+  textContent?: typeof appContent.navigation;
 }
 
 interface NavigationSection {
@@ -64,30 +66,17 @@ const StyledBottomNavigationAction = styled(BottomNavigationAction)<{
   },
 }));
 
-const navigationSections: NavigationSection[] = [
-  {
-    route: '/',
-    icon: <MonitorHeart />,
-    ariaLabel: 'Status',
-  },
-  {
-    route: '/debug',
-    icon: <PestControlOutlined />,
-    ariaLabel: 'Debug',
-  },
-  {
-    route: '/profile',
-    icon: <Person />,
-    ariaLabel: 'Profile',
-  },
-  {
-    route: '/personalization',
-    icon: <AutoFixHighOutlined />,
-    ariaLabel: 'Personalization',
-  },
+const getNavigationSections = (textContent: typeof appContent.navigation): NavigationSection[] => [
+  { route: '/', icon: <MonitorHeart />, ariaLabel: textContent.status },
+  { route: '/debug', icon: <PestControlOutlined />, ariaLabel: textContent.debug },
+  { route: '/profile', icon: <Person />, ariaLabel: textContent.profile },
+  { route: '/content', icon: <ArticleOutlined />, ariaLabel: textContent.content },
+  { route: '/personalization', icon: <AutoFixHighOutlined />, ariaLabel: textContent.personalization },
 ];
 
-export const BottomNav = ({ value, onChange }: BottomNavProps): JSX.Element => {
+export const BottomNav = ({ value, onChange, textContent = appContent.navigation }: BottomNavProps): JSX.Element => {
+  const navigationSections = React.useMemo(() => getNavigationSections(textContent), [textContent]);
+
   return (
     <StyledBottomNavigation value={value} onChange={(_, newValue) => onChange(newValue)}>
       {navigationSections.map(section => {

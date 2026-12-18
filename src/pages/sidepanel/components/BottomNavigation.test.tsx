@@ -31,6 +31,7 @@ describe('BottomNav', () => {
     expect(screen.getByLabelText('Status')).toBeInTheDocument();
     expect(screen.getByLabelText('Debug')).toBeInTheDocument();
     expect(screen.getByLabelText('Profile')).toBeInTheDocument();
+    expect(screen.getByLabelText('Content')).toBeInTheDocument();
     expect(screen.getByLabelText('Personalization')).toBeInTheDocument();
   });
 

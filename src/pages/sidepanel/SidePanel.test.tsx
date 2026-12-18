@@ -6,9 +6,11 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ThemeProvider } from '@mui/material/styles';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { TagConfigModel } from '@root/src/shared/models/tagConfigModel';
 import { appTheme } from '@root/src/theme';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { jsonResponse, mockFetch } from '@root/test-utils/mockFetch';
 
 import * as useCurrentTabStateModule from './hooks/useCurrentTabState';
 import SidePanel from './SidePanel';
@@ -20,7 +22,9 @@ vi.mock('@src/shared/components/EmitLog', () => ({
 const renderWithRouter = (component: React.ReactElement) => {
   return render(
     <ThemeProvider theme={appTheme}>
-      <MemoryRouter>{component}</MemoryRouter>
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>{component}</MemoryRouter>
+      </QueryClientProvider>
     </ThemeProvider>,
   );
 };
@@ -183,6 +187,48 @@ describe('SidePanel', () => {
       expect(await screen.findByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
       expect(screen.getByRole('button', { name: /Clear/ })).toBeInTheDocument();
       expect(screen.queryByText('Recent Activity')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Content page', () => {
+    it("opens from the navigation and looks up the tab's page for the tag's account", async () => {
+      const fetchSpy = mockFetch(
+        jsonResponse(404, { status: 404, errors: [{ code: 'ENTITY-NOTFOUND-012', message: 'Entity not found' }] }),
+      );
+      vi.spyOn(useCurrentTabStateModule, 'useCurrentTabState').mockReturnValue({
+        currentTabId: '1',
+        domainState: {
+          domain: 'example.com',
+          tagConfig: mockTagConfig,
+          profile: null,
+          tagActivity: [],
+          isPinned: false,
+          lastUpdated: Date.now(),
+          activeTabIds: ['1'],
+        },
+        isLoading: false,
+        domain: 'example.com',
+        url: 'https://example.com/pricing?plan=pro',
+        isPinned: false,
+        tagActivity: [],
+        tagConfig: mockTagConfig,
+        profile: null,
+        pinCurrentDomain: vi.fn(),
+        unpinCurrentDomain: vi.fn(),
+        clearActivity: vi.fn(),
+        refreshDomainState: vi.fn(),
+      });
+
+      renderWithRouter(<SidePanel key="test" isEnabled={true} />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Content' }));
+
+      expect(await screen.findByRole('status', { name: 'Not in the Content Index' })).toBeInTheDocument();
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://api.lytics.io/v2/content/entity/test-account-123?url=https%3A%2F%2Fexample.com%2Fpricing',
+        expect.objectContaining({ credentials: 'omit' }),
+      );
+      fetchSpy.mockRestore();
     });
   });
 

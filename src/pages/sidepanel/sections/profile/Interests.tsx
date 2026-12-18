@@ -3,7 +3,7 @@ import { Box, Stack, Typography, Link, LinearProgress } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { Lock } from '@mui/icons-material';
 import { appColors } from '@root/src/theme/palette';
-import { appContent } from '@root/src/shared/content/appContent';
+import { appContent, TextContent } from '@root/src/shared/content/appContent';
 
 interface Interest {
   label: string;
@@ -13,7 +13,7 @@ interface Interest {
 interface InterestsProps {
   hasData: boolean;
   interests?: Interest[];
-  textContent?: typeof appContent.interests;
+  textContent?: TextContent<typeof appContent.interests>;
 }
 
 const Container = styled(Box)(({ theme }) => ({

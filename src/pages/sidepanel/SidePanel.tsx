@@ -8,6 +8,7 @@ import { Box, CircularProgress } from '@mui/material';
 import BottomNavigation from '@root/src/pages/sidepanel/components/BottomNavigation';
 import { useCurrentTabState } from '@root/src/pages/sidepanel/hooks/useCurrentTabState';
 import Configuration from '@root/src/pages/sidepanel/sections/Configuration';
+import Content from '@root/src/pages/sidepanel/sections/Content';
 import Debugger, { DEBUGGER_TABS } from '@root/src/pages/sidepanel/sections/Debugger';
 import Personalization from '@root/src/pages/sidepanel/sections/Personalization';
 import Profile from '@root/src/pages/sidepanel/sections/Profile';
@@ -27,7 +28,13 @@ const SidePanel: React.FC<SidePanelProps> = ({ key, isEnabled }) => {
   const location = useLocation();
 
   // Get per-tab state from hook
-  const { tagConfig: currentTabTagConfig, profile: currentTabProfile, domainState, tagActivity } = useCurrentTabState();
+  const {
+    tagConfig: currentTabTagConfig,
+    profile: currentTabProfile,
+    domainState,
+    tagActivity,
+    url: currentTabUrl,
+  } = useCurrentTabState();
 
   const [isLoading, setIsLoading] = useState(true);
   const [profileIsLoading, setProfileIsLoading] = useState(false);
@@ -39,6 +46,8 @@ const SidePanel: React.FC<SidePanelProps> = ({ key, isEnabled }) => {
   const currentProfile = currentTabProfile;
   const tagIsInstalled = hasTagConfig(domainState);
   const candidates = useMemo(() => tagConfig?.pathfora?.publish?.candidates || {}, [tagConfig]);
+  // The tag's account ID, for Lytics API calls that need no token
+  const accountId = typeof tagConfig?.cid?.[0] === 'string' ? tagConfig.cid[0] : undefined;
 
   const activePath = useMemo(() => {
     return location.pathname === '/src/pages/sidepanel/index.html' ? '/' : location.pathname;
@@ -128,12 +137,14 @@ const SidePanel: React.FC<SidePanelProps> = ({ key, isEnabled }) => {
                   <Profile
                     profileIsLoading={profileIsLoading}
                     profile={currentProfile}
+                    accountId={accountId}
                     preloadDisabled={tagConfig?.entity?.preload === false}
                     getter={profileTab}
                     setter={setProfileTab}
                   />
                 }
               />
+              <Route path="/content" element={<Content accountId={accountId} pageUrl={currentTabUrl} />} />
               <Route
                 path="/personalization"
                 element={
