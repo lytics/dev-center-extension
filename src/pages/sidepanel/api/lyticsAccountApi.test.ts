@@ -7,12 +7,15 @@ import {
   fetchTokenAccount,
   getTokenProblem,
   TokenAccountMismatchError,
+  TokenAccountUnverifiableError,
   verifyTokenForAccount,
 } from './lyticsAccountApi';
 
 const TOKEN = 'token-abc';
 
 const accounts = (...data: unknown[]) => jsonResponse(200, { status: 200, message: 'success', data });
+const contentConfigs = (...data: unknown[]) => jsonResponse(200, { status: 200, message: 'success', data });
+const forbidden = jsonResponse(403, { status: 403, message: 'Forbidden' });
 
 describe('fetchTokenAccount', () => {
   afterEach(() => {
@@ -42,16 +45,45 @@ describe('fetchTokenAccount', () => {
     await expect(fetchTokenAccount(TOKEN)).resolves.toEqual({ id: 'parent', aid: 1, name: 'Parent' });
   });
 
-  it("fails when it can't tell which account the token acts on", async () => {
-    mockFetch(accounts());
+  it("falls back to the account's supertopic configs when the token can't read its account", async () => {
+    const fetchSpy = mockFetch(
+      forbidden,
+      contentConfigs({ id: 'cfg-1', aid: 12, account_id: 'acct-1' }, { id: 'cfg-2', aid: 12, account_id: 'acct-1' }),
+    );
 
-    await expect(fetchTokenAccount(TOKEN)).rejects.toBeInstanceOf(LyticsApiError);
+    await expect(fetchTokenAccount(TOKEN)).resolves.toEqual({ id: 'acct-1', aid: 12 });
+
+    const [url, init] = fetchSpy.mock.calls[1];
+    expect(url).toBe('https://api.lytics.io/api/content/config');
+    expect(init).toEqual(expect.objectContaining({ headers: { Authorization: TOKEN }, credentials: 'omit' }));
   });
 
-  it('passes on what Lytics says about a token it refuses', async () => {
-    mockFetch(jsonResponse(401, { status: 401, message: 'Could not validate token' }));
+  it("can't check a token whose account has no supertopic config naming it", async () => {
+    mockFetch(forbidden, contentConfigs());
+    await expect(fetchTokenAccount(TOKEN)).rejects.toBeInstanceOf(TokenAccountUnverifiableError);
+
+    vi.restoreAllMocks();
+    // A config without its account ID can't be matched to the tag, so it doesn't count
+    mockFetch(forbidden, contentConfigs({ id: 'cfg-1', aid: 12 }));
+    await expect(fetchTokenAccount(TOKEN)).rejects.toBeInstanceOf(TokenAccountUnverifiableError);
+
+    vi.restoreAllMocks();
+    mockFetch(accounts(), contentConfigs());
+    await expect(fetchTokenAccount(TOKEN)).rejects.toBeInstanceOf(TokenAccountUnverifiableError);
+  });
+
+  it('says a token without either permission has no permission', async () => {
+    mockFetch(forbidden, forbidden);
+
+    const error = await fetchTokenAccount(TOKEN).catch((e: unknown) => e);
+    expect(getTokenProblem(error)).toBe('no-permission');
+  });
+
+  it('passes on what Lytics says about a token it refuses, without asking again', async () => {
+    const fetchSpy = mockFetch(jsonResponse(401, { status: 401, message: 'Could not validate token' }));
 
     await expect(fetchTokenAccount(TOKEN)).rejects.toMatchObject({ status: 401, message: 'Could not validate token' });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -65,6 +97,14 @@ describe('verifyTokenForAccount', () => {
 
     await expect(verifyTokenForAccount(TOKEN, 'acct-1')).resolves.toMatchObject({ name: 'Acme' });
     await expect(verifyTokenForAccount(TOKEN, '12')).resolves.toMatchObject({ name: 'Acme' });
+  });
+
+  it('turns down a Content Manager token for another account', async () => {
+    mockFetch(forbidden, contentConfigs({ id: 'cfg-1', aid: 99, account_id: 'other' }));
+
+    const error = await verifyTokenForAccount(TOKEN, 'acct-1').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TokenAccountMismatchError);
+    expect((error as TokenAccountMismatchError).tokenAccountName).toBeUndefined();
   });
 
   it('turns down a token for another account, and says which', async () => {
@@ -81,6 +121,7 @@ describe('getTokenProblem', () => {
     [new LyticsApiError(401, 'Could not validate token'), 'rejected'],
     [new LyticsApiError(403, 'Forbidden'), 'no-permission'],
     [new TokenAccountMismatchError('Other Co'), 'other-account'],
+    [new TokenAccountUnverifiableError(), 'unverifiable'],
     [new LyticsApiError(500, 'oops'), 'failed'],
     [new TypeError('Failed to fetch'), 'failed'],
   ])('maps %s to %s', (error, problem) => {

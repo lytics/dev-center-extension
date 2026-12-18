@@ -203,11 +203,16 @@ export const appContent = {
     connectingLabel: 'Checking…',
     cancelLabel: 'Cancel',
     connectedAs: 'Using a token for {account}.',
+    connectedAsUnnamed: 'Using a token for this account.',
     disconnectLabel: 'Disconnect',
     tokenProblems: {
       rejected: "Lytics didn't accept this token. Check that it's complete and hasn't expired.",
-      noPermission: "This token isn't allowed to read its account, which the extension checks before using it.",
+      noPermission:
+        "This token can't read its account or the account's content settings, so the extension can't check which account it's for. Use one with the Content Manager role.",
       otherAccount: "This token is for {account}, not this page's account.",
+      otherAccountUnnamed: "This token is for another account, not this page's account.",
+      unverifiable:
+        "Lytics didn't say which account this token is for, so the extension won't use it. A Content Manager token is checked against the account's supertopic configuration, and this account has none yet. An Admin token can always be checked.",
       failed: "Couldn't check the token. Try again.",
     },
     analyzeProblems: {

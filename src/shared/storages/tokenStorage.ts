@@ -3,8 +3,8 @@ import { BaseStorage, createStorage, StorageType } from '@src/shared/storages/ba
 /** A Lytics API token the user connected for one account. */
 export interface LyticsTokenConnection {
   token: string;
-  /** The account's name, as Lytics gave it when the token was checked. */
-  accountName: string;
+  /** The account's name, if the token could read it when it was checked. */
+  accountName?: string;
   connectedAt: number;
 }
 

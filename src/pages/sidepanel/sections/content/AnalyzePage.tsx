@@ -36,6 +36,7 @@ const TOKEN_PROBLEM_TEXT: Record<TokenProblem, keyof AnalyzePageText['tokenProbl
   rejected: 'rejected',
   'no-permission': 'noPermission',
   'other-account': 'otherAccount',
+  unverifiable: 'unverifiable',
   failed: 'failed',
 };
 
@@ -146,8 +147,12 @@ const StyledFooter = styled(Stack)(({ theme }) => ({
 }));
 
 const tokenProblemText = (error: Error, textContent: AnalyzePageText): string => {
-  const text = textContent.tokenProblems[TOKEN_PROBLEM_TEXT[getTokenProblem(error)]];
-  return error instanceof TokenAccountMismatchError ? fillTemplate(text, { account: error.tokenAccountName }) : text;
+  if (error instanceof TokenAccountMismatchError) {
+    return error.tokenAccountName
+      ? fillTemplate(textContent.tokenProblems.otherAccount, { account: error.tokenAccountName })
+      : textContent.tokenProblems.otherAccountUnnamed;
+  }
+  return textContent.tokenProblems[TOKEN_PROBLEM_TEXT[getTokenProblem(error)]];
 };
 
 const analyzeProblemText = (error: Error, textContent: AnalyzePageText): string =>
@@ -202,7 +207,7 @@ export const AnalyzePage = ({
     queryClient.invalidateQueries({ queryKey: contentDocumentQueryKey(accountId, pageUrl) });
   };
 
-  const renderConnected = (token: string, accountName: string): JSX.Element => (
+  const renderConnected = (token: string, accountName?: string): JSX.Element => (
     <>
       <StyledActions>
         <StyledPrimaryButton
@@ -233,7 +238,11 @@ export const AnalyzePage = ({
         </StyledMessage>
       )}
       <StyledFooter>
-        <StyledText>{fillTemplate(textContent.connectedAs, { account: accountName })}</StyledText>
+        <StyledText>
+          {accountName
+            ? fillTemplate(textContent.connectedAs, { account: accountName })
+            : textContent.connectedAsUnnamed}
+        </StyledText>
         <StyledTextButton size="small" onClick={handleDisconnect}>
           {textContent.disconnectLabel}
         </StyledTextButton>

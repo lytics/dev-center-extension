@@ -96,6 +96,34 @@ describe('AnalyzePage', () => {
       expect(screen.queryByLabelText('Lytics API token')).not.toBeInTheDocument();
     });
 
+    it('keeps a Content Manager token that Lytics matches to the account through its content settings', async () => {
+      mockFetch(
+        jsonResponse(403, { status: 403, message: 'Forbidden' }),
+        jsonResponse(200, { status: 200, data: [{ id: 'cfg-1', aid: 7, account_id: 'acct' }] }),
+      );
+      renderCard();
+
+      connectWith('token-abc');
+
+      expect(await screen.findByText('Using a token for this account.')).toBeInTheDocument();
+      expect(tokens.store.connect).toHaveBeenCalledWith(
+        'acct',
+        expect.objectContaining({ token: 'token-abc', accountName: undefined }),
+      );
+    });
+
+    it("won't keep a token it can't check", async () => {
+      mockFetch(jsonResponse(403, { status: 403, message: 'Forbidden' }), jsonResponse(200, { status: 200, data: [] }));
+      renderCard();
+
+      connectWith('token-abc');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "Lytics didn't say which account this token is for, so the extension won't use it.",
+      );
+      expect(tokens.store.connect).not.toHaveBeenCalled();
+    });
+
     it("won't keep a token for another account", async () => {
       mockFetch(jsonResponse(200, { status: 200, data: [{ id: 'other', name: 'Other Co' }] }));
       renderCard();

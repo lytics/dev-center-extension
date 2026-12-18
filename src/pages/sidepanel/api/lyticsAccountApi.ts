@@ -17,36 +17,34 @@ export interface TokenAccount {
   id: string;
   /** The numeric account ID, which some older tags use as their `cid`. */
   aid?: number;
-  name: string;
+  /** Only known when the token can read its account. */
+  name?: string;
 }
 
 /** Why a token can't be used for the page's account. */
-export type TokenProblem = 'rejected' | 'no-permission' | 'other-account' | 'failed';
+export type TokenProblem = 'rejected' | 'no-permission' | 'other-account' | 'unverifiable' | 'failed';
 
 /** The token works, but for an account other than the one on the page. */
 export class TokenAccountMismatchError extends Error {
-  readonly tokenAccountName: string;
+  readonly tokenAccountName?: string;
 
-  constructor(tokenAccountName: string) {
+  constructor(tokenAccountName?: string) {
     super('This token belongs to another account');
     this.name = 'TokenAccountMismatchError';
     this.tokenAccountName = tokenAccountName;
   }
 }
 
-const parseAccount = (raw: JsonRecord): TokenAccount | undefined => {
-  const id = asString(raw.id);
-  if (!id) return undefined;
-  return { id, aid: asNumber(raw.aid), name: asString(raw.name) ?? id };
-};
+/** The token works, but nothing it can read says which account it acts on. */
+export class TokenAccountUnverifiableError extends Error {
+  constructor() {
+    super('Lytics did not say which account this token acts on');
+    this.name = 'TokenAccountUnverifiableError';
+  }
+}
 
-/**
- * The account a token acts on. Lytics lists the token's own account, or for a parent account's token, the
- * parent and its child accounts. Calls made with the token always act on its own account, the one that is its
- * own parent, so that is the one that counts.
- */
-export const fetchTokenAccount = async (token: string, { signal }: RequestOptions = {}): Promise<TokenAccount> => {
-  const response = await fetch(`${LYTICS_API_URL}/api/account`, {
+const getJson = async (path: string, token: string, signal?: AbortSignal): Promise<unknown> => {
+  const response = await fetch(`${LYTICS_API_URL}${path}`, {
     headers: tokenHeaders(token),
     credentials: 'omit',
     signal,
@@ -55,14 +53,51 @@ export const fetchTokenAccount = async (token: string, { signal }: RequestOption
   if (!response.ok) {
     throw new LyticsApiError(response.status, readV1Message(body) ?? response.statusText);
   }
+  return body;
+};
 
+const listData = (body: unknown): JsonRecord[] => {
   const data = isRecord(body) ? body.data : undefined;
-  const listed = (Array.isArray(data) ? data : [data]).filter(isRecord);
-  const own = listed.length === 1 ? listed[0] : listed.find(account => account.id && account.id === account.parent_id);
-  const account = own && parseAccount(own);
-  if (!account) {
-    throw new LyticsApiError(response.status, 'Unexpected response from Lytics');
+  return (Array.isArray(data) ? data : [data]).filter(isRecord);
+};
+
+/**
+ * From the account list: the token's own account, or for a parent account's token, which Lytics answers with
+ * the parent and its child accounts, the parent (the one that is its own parent). Calls made with the token
+ * always act on that account.
+ */
+const accountFromList = (accounts: JsonRecord[]): TokenAccount | undefined => {
+  const own =
+    accounts.length === 1 ? accounts[0] : accounts.find(account => account.id && account.id === account.parent_id);
+  const id = own && asString(own.id);
+  return id ? { id, aid: asNumber(own.aid), name: asString(own.name) } : undefined;
+};
+
+/** From the account's supertopic configs, which name the account they belong to. */
+const accountFromContentConfigs = (configs: JsonRecord[]): TokenAccount | undefined => {
+  const config = configs.find(entry => asString(entry.account_id));
+  const id = config && asString(config.account_id);
+  return id ? { id, aid: asNumber(config.aid) } : undefined;
+};
+
+/**
+ * The account a token acts on.
+ *
+ * Reading the account needs a role with account access, which among roles a token can have only Admin has.
+ * For other tokens (Lytics answers 403), the account's supertopic configs say which account they belong to;
+ * a Content Manager token can read those. A token that can read neither, or whose account has no supertopic
+ * config, can't be checked.
+ */
+export const fetchTokenAccount = async (token: string, { signal }: RequestOptions = {}): Promise<TokenAccount> => {
+  try {
+    const account = accountFromList(listData(await getJson('/api/account', token, signal)));
+    if (account) return account;
+  } catch (error) {
+    if (!(error instanceof LyticsApiError && error.status === 403)) throw error;
   }
+
+  const account = accountFromContentConfigs(listData(await getJson('/api/content/config', token, signal)));
+  if (!account) throw new TokenAccountUnverifiableError();
   return account;
 };
 
@@ -85,6 +120,7 @@ export const verifyTokenForAccount = async (
 
 export const getTokenProblem = (error: unknown): TokenProblem => {
   if (error instanceof TokenAccountMismatchError) return 'other-account';
+  if (error instanceof TokenAccountUnverifiableError) return 'unverifiable';
   if (error instanceof LyticsApiError) {
     // Lytics answers 401 for a token it doesn't accept, and 403 for one without the permission
     if (error.status === 401) return 'rejected';
