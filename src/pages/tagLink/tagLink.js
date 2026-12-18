@@ -12,7 +12,12 @@ class TagLinkInternal {
   }
 
   retryCount = 0;
-  maxRetry = 5;
+  // Poll for ~30s: SPAs often inject jstag only after their own boot/auth, which routinely
+  // takes longer than a few seconds.
+  maxRetry = 16;
+  retryInterval = 2000;
+  loadedCheckInterval = 500;
+  loadedMaxChecks = 20;
 
   addListeners() {
     window.addEventListener('message', event => {
@@ -32,6 +37,13 @@ class TagLinkInternal {
           case 'getExperiences':
             this.emitLog('tag', 'get experiences');
             break;
+          case 'getJstagStatus':
+            // The content script runs in an isolated world and cannot read window.jstag itself.
+            window.postMessage(
+              { action: 'jstagStatus', requestId: event.data.requestId, available: this.jstagExist() },
+              '*',
+            );
+            break;
           default:
             // this.emitLog('tag', `invalid action: ${event.data.action}`);
             break;
@@ -50,26 +62,48 @@ class TagLinkInternal {
       this.emitLog('tag', { msg: 'max retry reached' });
       return;
     }
-    if (typeof window.jstag !== 'undefined') {
+    // Require jstag.call, not just window.jstag: some loaders assign a bare `{ config: {} }`
+    // placeholder before the tag script has loaded.
+    if (this.jstagExist()) {
       this.emitLog('tag', 'found jstag');
-      setTimeout(() => {
-        this.getConfig();
-      }, 2000);
+      this.getConfig();
       this.getEntity();
     } else {
       this.emitLog('tag', { msg: 'jstag not found trying again in 2 seconds', retryCount: this.retryCount });
-      setTimeout(() => this.jstagReady(), 2000);
+      setTimeout(() => this.jstagReady(), this.retryInterval);
     }
   }
 
   jstagExist() {
-    return typeof window.jstag !== 'undefined' && typeof window.jstag.call !== 'undefined';
+    return typeof window.jstag !== 'undefined' && window.jstag !== null && typeof window.jstag.call === 'function';
+  }
+
+  // Runs callback once the tag script has initialized, so jstag.config is the resolved config
+  // rather than the install snippet's. jstag v3 sets jstag.isLoaded; tags without that flag
+  // fall back to entityReady.
+  whenTagLoaded(callback) {
+    let checks = 0;
+    const check = () => {
+      if (window.jstag && window.jstag.isLoaded === true) {
+        callback();
+        return;
+      }
+      checks++;
+      if (checks >= this.loadedMaxChecks) {
+        window.jstag.call('entityReady', () => callback());
+        return;
+      }
+      setTimeout(check, this.loadedCheckInterval);
+    };
+    check();
   }
 
   getConfig() {
     if (!this.jstagExist()) return;
 
-    window.jstag.call('entityReady', () => {
+    // Do not gate on entityReady: it never fires when the tag runs with entity.preload disabled,
+    // which left the extension without a config on those sites.
+    this.whenTagLoaded(() => {
       try {
         this.dispatchEvent('config', window.jstag.config);
       } catch (err) {
@@ -119,12 +153,20 @@ class TagLinkInternal {
       return undefined;
     }
 
-    // Only walk plain data (object literals / arrays). Anything else - DOM nodes, Window,
-    // class instances, Map/Set, etc. - can reach huge or exotic graphs (e.g. a DOM element's
-    // ownerDocument/parentNode chain), so skip it rather than cloning it.
-    const proto = Object.getPrototypeOf(value);
-    const isPlainObject = proto === Object.prototype || proto === null;
-    if (!Array.isArray(value) && !isPlainObject) {
+    // Walk arrays and ordinary object data, including class instances: jstag's entity is one, and
+    // JSON.stringify serializes those too. Skip everything else - DOM nodes, Window, Map/Set, promises,
+    // etc. report a different tag and can reach huge or exotic graphs (e.g. a DOM element's
+    // ownerDocument/parentNode chain).
+    let tag;
+    try {
+      tag = Object.prototype.toString.call(value);
+    } catch {
+      return undefined; // cross-origin object
+    }
+    if (tag === '[object Date]') {
+      return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    }
+    if (!Array.isArray(value) && tag !== '[object Object]') {
       return undefined;
     }
 
@@ -133,8 +175,9 @@ class TagLinkInternal {
 
     if (Array.isArray(value)) return value.map(v => this.safeClone(v, seen));
 
+    // Own enumerable keys only, like JSON.stringify (a class's methods and getters live on its prototype)
     const out = {};
-    for (const key in value) {
+    for (const key of Object.keys(value)) {
       try {
         const v = value[key];
         if (typeof v !== 'function') out[key] = this.safeClone(v, seen);

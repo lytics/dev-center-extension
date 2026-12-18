@@ -7,7 +7,11 @@ import { ThemeProvider } from '@mui/material/styles';
 import { appTheme } from '@root/src/theme';
 
 vi.mock('@root/src/pages/sidepanel/sections/profile/ProfileHeader', () => ({
-  default: ({ lyticsId }) => <div data-testid="profile-header">{lyticsId}</div>,
+  default: ({ lyticsId, completeness }) => (
+    <div data-testid="profile-header">
+      {lyticsId} completeness:{completeness === undefined ? 'none' : completeness}
+    </div>
+  ),
 }));
 
 vi.mock('@root/src/pages/sidepanel/sections/profile/AudienceMembership', () => ({
@@ -15,7 +19,11 @@ vi.mock('@root/src/pages/sidepanel/sections/profile/AudienceMembership', () => (
 }));
 
 vi.mock('@root/src/pages/sidepanel/sections/profile/Attributes', () => ({
-  default: ({ count }) => <div data-testid="attributes">Count: {count}</div>,
+  default: ({ attributes }) => (
+    <div data-testid="attributes">
+      Count: {attributes.length} [{attributes.map(attribute => `${attribute.name}=${attribute.value}`).join(' ')}]
+    </div>
+  ),
 }));
 
 vi.mock('@root/src/pages/sidepanel/sections/profile/BehaviorMetrics', () => ({
@@ -128,6 +136,69 @@ describe('ProfileSummary', () => {
 
     const interestsContainer = screen.getByTestId('interests');
     expect(interestsContainer.children).toHaveLength(0);
+  });
+
+  describe('placeholder data', () => {
+    const profileWithoutSegments = {
+      data: {
+        user: {
+          _id: 'test-id',
+          _uid: 'test-uid',
+        },
+      },
+    };
+
+    it('does not show made-up audiences when the profile has none', () => {
+      renderWithTheme(<ProfileSummary profile={profileWithoutSegments} />);
+
+      expect(screen.getByTestId('audience-membership')).toHaveTextContent(/^$/);
+    });
+
+    it('shows the profile segments as audiences', () => {
+      const profile = { data: { user: { _id: 'test-id', segments: ['all', 'known_users'] } } };
+
+      renderWithTheme(<ProfileSummary profile={profile} />);
+
+      expect(screen.getByTestId('audience-membership')).toHaveTextContent('all, known_users');
+    });
+
+    it('lists only real attributes, leaving out internal fields and those with their own card', () => {
+      const profile = {
+        data: {
+          user: {
+            _id: 'test-id',
+            _uid: 'test-uid',
+            _modified: '2026-06-01T00:00:00Z',
+            segments: ['all'],
+            score_frequency: 40,
+            lytics_content: { Home: 1 },
+            email_domain: 'example.com',
+            channels: ['web', 'email'],
+          },
+        },
+      };
+
+      renderWithTheme(<ProfileSummary profile={profile} />);
+
+      expect(screen.getByTestId('attributes')).toHaveTextContent(
+        'Count: 2 [channels=web, email email_domain=example.com]',
+      );
+    });
+
+    it('shows zero attributes when the profile has none', () => {
+      const { unmount } = renderWithTheme(<ProfileSummary profile={profileWithoutSegments} />);
+      expect(screen.getByTestId('attributes')).toHaveTextContent('Count: 0');
+      unmount();
+
+      renderWithTheme(<ProfileSummary profile={{ data: {} }} />);
+      expect(screen.getByTestId('attributes')).toHaveTextContent('Count: 0');
+    });
+
+    it('does not pass a made-up completeness value', () => {
+      renderWithTheme(<ProfileSummary profile={profileWithoutSegments} />);
+
+      expect(screen.getByTestId('profile-header')).toHaveTextContent('completeness:none');
+    });
   });
 
   it('handles empty lytics_content object', () => {

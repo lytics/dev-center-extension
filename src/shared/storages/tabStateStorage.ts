@@ -39,7 +39,9 @@ const storage = createStorage<DomainStatesMap>(
   {},
   {
     storageType: StorageType.Session,
-    sessionAccessForContentScripts: true,
+    // Only extension pages and the service worker read this. It holds every domain's config, profile and
+    // activity, so content scripts (which run inside web pages) get no access.
+    sessionAccessForContentScripts: false,
     liveUpdate: true,
   },
 );

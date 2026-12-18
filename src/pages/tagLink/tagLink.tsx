@@ -11,7 +11,11 @@ class TagLinkInternal {
   }
 
   retryCount = 0;
-  maxRetry = 5;
+  // Poll for ~30s: SPAs often inject jstag only after their own boot/auth.
+  maxRetry = 16;
+  retryInterval = 2000;
+  loadedCheckInterval = 500;
+  loadedMaxChecks = 20;
 
   addListeners() {
     window.addEventListener('message', event => {
@@ -31,6 +35,13 @@ class TagLinkInternal {
           case 'getExperiences':
             this.emitLog('tag', 'get experiences');
             break;
+          case 'getJstagStatus':
+            // The content script runs in an isolated world and cannot read window.jstag itself.
+            window.postMessage(
+              { action: 'jstagStatus', requestId: event.data.requestId, available: this.jstagExist() },
+              '*',
+            );
+            break;
           default:
             this.emitLog('tag', `invalid action: ${event.data.action}`);
             break;
@@ -49,26 +60,45 @@ class TagLinkInternal {
       this.emitLog('tag', { msg: 'max retry reached' });
       return;
     }
-    if (typeof (window as any).jstag !== 'undefined') {
+    // Require jstag.call: some loaders assign a bare `{ config: {} }` placeholder first.
+    if (this.jstagExist()) {
       this.emitLog('tag', 'found jstag');
-      setTimeout(() => {
-        this.getConfig();
-      }, 2000);
+      this.getConfig();
       this.getEntity();
     } else {
       this.emitLog('tag', { msg: 'jstag not found trying again in 2 seconds', retryCount: this.retryCount });
-      setTimeout(() => this.jstagReady(), 2000);
+      setTimeout(() => this.jstagReady(), this.retryInterval);
     }
   }
 
   jstagExist() {
-    return typeof (window as any).jstag !== 'undefined' && typeof (window as any).jstag.call !== 'undefined';
+    const jstag = (window as any).jstag;
+    return typeof jstag !== 'undefined' && jstag !== null && typeof jstag.call === 'function';
+  }
+
+  // jstag v3 sets isLoaded once initialized; tags without the flag fall back to entityReady.
+  whenTagLoaded(callback: () => void) {
+    let checks = 0;
+    const check = () => {
+      if ((window as any).jstag?.isLoaded === true) {
+        callback();
+        return;
+      }
+      checks++;
+      if (checks >= this.loadedMaxChecks) {
+        (window as any).jstag.call('entityReady', () => callback());
+        return;
+      }
+      setTimeout(check, this.loadedCheckInterval);
+    };
+    check();
   }
 
   getConfig() {
     if (!this.jstagExist()) return;
 
-    (window as any).jstag.call('entityReady', () => {
+    // Not gated on entityReady: it never fires when the tag runs with entity.preload disabled.
+    this.whenTagLoaded(() => {
       try {
         this.dispatchEvent('config', (window as any).jstag.config);
       } catch (err) {
@@ -118,12 +148,20 @@ class TagLinkInternal {
       return undefined;
     }
 
-    // Only walk plain data (object literals / arrays). Anything else - DOM nodes, Window,
-    // class instances, Map/Set, etc. - can reach huge or exotic graphs (e.g. a DOM element's
-    // ownerDocument/parentNode chain), so skip it rather than cloning it.
-    const proto = Object.getPrototypeOf(value);
-    const isPlainObject = proto === Object.prototype || proto === null;
-    if (!Array.isArray(value) && !isPlainObject) {
+    // Walk arrays and ordinary object data, including class instances: jstag's entity is one, and
+    // JSON.stringify serializes those too. Skip everything else - DOM nodes, Window, Map/Set, promises,
+    // etc. report a different tag and can reach huge or exotic graphs (e.g. a DOM element's
+    // ownerDocument/parentNode chain).
+    let tag: string;
+    try {
+      tag = Object.prototype.toString.call(value);
+    } catch {
+      return undefined; // cross-origin object
+    }
+    if (tag === '[object Date]') {
+      return Number.isNaN(value.getTime()) ? null : value.toISOString();
+    }
+    if (!Array.isArray(value) && tag !== '[object Object]') {
       return undefined;
     }
 
@@ -132,8 +170,9 @@ class TagLinkInternal {
 
     if (Array.isArray(value)) return value.map(v => this.safeClone(v, seen));
 
+    // Own enumerable keys only, like JSON.stringify (a class's methods and getters live on its prototype)
     const out: Record<string, any> = {};
-    for (const key in value) {
+    for (const key of Object.keys(value)) {
       try {
         const v = value[key];
         if (typeof v !== 'function') out[key] = this.safeClone(v, seen);

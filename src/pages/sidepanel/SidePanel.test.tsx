@@ -8,19 +8,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@mui/material/styles';
 import { TagConfigModel } from '@root/src/shared/models/tagConfigModel';
 import { appTheme } from '@root/src/theme';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 import * as useCurrentTabStateModule from './hooks/useCurrentTabState';
 import SidePanel from './SidePanel';
 
 vi.mock('@src/shared/components/EmitLog', () => ({
   EmitLog: vi.fn(),
-}));
-
-vi.mock('@src/shared/storages/entityStorage', () => ({
-  default: {
-    get: vi.fn().mockResolvedValue('{}'),
-  },
 }));
 
 const renderWithRouter = (component: React.ReactElement) => {
@@ -144,6 +138,88 @@ describe('SidePanel', () => {
       await waitFor(() => {
         expect(screen.getByText('Status')).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('recent activity on the Status page', () => {
+    it('opens Debug with the Activity tab selected when See all is clicked', async () => {
+      const tagActivity = [
+        { ts: Date.now() - 60 * 1000, type: 'load-js-tag', description: 'Loaded JS tag' },
+        {
+          ts: Date.now() - 30 * 1000,
+          type: 'collect-data',
+          description: 'Collected data',
+          queryParamObj: { _e: 'pv' },
+        },
+      ];
+      vi.spyOn(useCurrentTabStateModule, 'useCurrentTabState').mockReturnValue({
+        currentTabId: '1',
+        domainState: {
+          domain: 'example.com',
+          tagConfig: mockTagConfig,
+          profile: null,
+          tagActivity,
+          isPinned: false,
+          lastUpdated: Date.now(),
+          activeTabIds: ['1'],
+        },
+        isLoading: false,
+        domain: 'example.com',
+        url: 'https://example.com',
+        isPinned: false,
+        tagActivity,
+        tagConfig: mockTagConfig,
+        profile: null,
+        pinCurrentDomain: vi.fn(),
+        unpinCurrentDomain: vi.fn(),
+        clearActivity: vi.fn(),
+        refreshDomainState: vi.fn(),
+      });
+
+      renderWithRouter(<SidePanel key="test" isEnabled={true} />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'See all (2)' }));
+
+      expect(await screen.findByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('button', { name: /Clear/ })).toBeInTheDocument();
+      expect(screen.queryByText('Recent Activity')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when no profile has arrived', () => {
+    it('explains on the Profile page that the tag has entity preload off', async () => {
+      const tagConfig: TagConfigModel = { ...mockTagConfig, entity: { byFieldKey: 'email', preload: false } };
+      vi.spyOn(useCurrentTabStateModule, 'useCurrentTabState').mockReturnValue({
+        currentTabId: '1',
+        domainState: {
+          domain: 'example.com',
+          tagConfig,
+          profile: null,
+          tagActivity: [],
+          isPinned: false,
+          lastUpdated: Date.now(),
+          activeTabIds: ['1'],
+        },
+        isLoading: false,
+        domain: 'example.com',
+        url: 'https://example.com',
+        isPinned: false,
+        tagActivity: [],
+        tagConfig,
+        profile: null,
+        pinCurrentDomain: vi.fn(),
+        unpinCurrentDomain: vi.fn(),
+        clearActivity: vi.fn(),
+        refreshDomainState: vi.fn(),
+      });
+
+      renderWithRouter(<SidePanel key="test" isEnabled={true} />);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Profile' }));
+
+      const status = await screen.findByRole('status', { name: 'No profile yet' });
+      expect(status).toHaveTextContent('entity.preload: false');
+      expect(status).toHaveTextContent('jstag.loadEntity()');
     });
   });
 

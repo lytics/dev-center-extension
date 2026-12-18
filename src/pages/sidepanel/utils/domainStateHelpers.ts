@@ -30,6 +30,20 @@ export const hasProfile = (state: DomainState | null): boolean => {
 };
 
 /**
+ * Checks whether a profile has actually arrived from the tag: it carries a `data` object,
+ * even if the visitor has no attributes yet
+ * @param profile - Profile from domain state
+ * @returns True if the profile has data
+ */
+export const hasProfileData = (profile: unknown): boolean => {
+  if (typeof profile !== 'object' || profile === null) {
+    return false;
+  }
+  const { data } = profile as { data?: unknown };
+  return typeof data === 'object' && data !== null;
+};
+
+/**
  * Safely extracts tag activity from domain state
  * @param state - Domain state object
  * @returns Array of events or empty array

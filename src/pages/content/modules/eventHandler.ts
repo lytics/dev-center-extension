@@ -1,7 +1,5 @@
 import { EmitLog } from '@src/shared/components/EmitLog';
-import entityStore from '@src/shared/storages/entityStorage';
 import extensionStateStorage from '@src/shared/storages/extensionStateStorage';
-import tagConfigStore from '@src/shared/storages/tagConfigStorage';
 
 export const setupConfigEventListener = () => {
   const handleConfigEvent = async function (event) {
@@ -14,19 +12,11 @@ export const setupConfigEventListener = () => {
     EmitLog({ name: 'content', payload: { msg: 'Config event received', data: (event as any).detail } });
     const payload = (event as any).detail.data;
 
+    // The background stores it for this page's domain (in session storage, not on disk)
     chrome.runtime.sendMessage({
       action: 'saveTagConfig',
       payload: payload,
     });
-
-    tagConfigStore
-      .set(payload)
-      .then(() => {
-        EmitLog({ name: 'storage', payload: { msg: 'Tag config saved to global storage.' } });
-      })
-      .catch(error => {
-        EmitLog({ name: 'storage', payload: { msg: 'Failed to save tag config', error } });
-      });
 
     const domain = window.location.hostname;
     EmitLog({
@@ -54,13 +44,10 @@ export const setupEntityEventListener = () => {
 
     const payload = (event as any).detail.data;
 
+    // The background stores it for this page's domain (in session storage, not on disk)
     chrome.runtime.sendMessage({
       action: 'saveEntity',
       payload: payload,
-    });
-
-    entityStore.set(payload).then(() => {
-      EmitLog({ name: 'storage', payload: { msg: 'Entity saved to global storage.' } });
     });
   };
   document.addEventListener('entity', handleEntityEvent);

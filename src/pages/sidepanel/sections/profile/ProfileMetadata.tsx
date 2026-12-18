@@ -6,19 +6,16 @@ import { appContent } from '@root/src/shared/content/appContent';
 
 interface ProfileMetadataProps {
   lastUpdated: string;
-  lastAttribute: string;
   textContent?: typeof appContent.profileMetadata;
 }
 
 const Container = styled(Box)(({ theme }) => ({
   width: '100%',
-  minHeight: '7.6875rem',
   backgroundColor: appColors.common.white,
   borderRadius: theme.spacing(1.5),
-  padding: '1.5rem 1rem',
+  padding: theme.spacing(3, 2),
   display: 'flex',
   flexDirection: 'column',
-  gap: '1.5rem',
   cursor: 'default',
   transition: 'none',
   '&:hover': {
@@ -57,7 +54,6 @@ const FieldValue = styled(Typography)(() => ({
 
 export const ProfileMetadata = ({
   lastUpdated,
-  lastAttribute,
   textContent = appContent.profileMetadata,
 }: ProfileMetadataProps): JSX.Element => {
   return (
@@ -66,12 +62,6 @@ export const ProfileMetadata = ({
       <FieldRow>
         <FieldLabel>{textContent.lastUpdatedLabel}</FieldLabel>
         <FieldValue title={lastUpdated}>{lastUpdated}</FieldValue>
-      </FieldRow>
-
-      {/* Last Attribute */}
-      <FieldRow>
-        <FieldLabel>{textContent.lastAttributeLabel}</FieldLabel>
-        <FieldValue title={lastAttribute}>{lastAttribute}</FieldValue>
       </FieldRow>
     </Container>
   );

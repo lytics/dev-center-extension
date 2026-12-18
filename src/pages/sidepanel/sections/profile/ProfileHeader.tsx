@@ -7,13 +7,13 @@ import { appContent } from '@root/src/shared/content/appContent';
 interface ProfileHeaderProps {
   lyticsId: string;
   lastUid: string;
-  completeness: number;
+  // Omitted when there is no completeness data; the row is then hidden.
+  completeness?: number;
   textContent?: typeof appContent.profileHeader;
 }
 
 const Container = styled(Box)(({ theme }) => ({
   width: '100%',
-  minHeight: '11.3125rem',
   backgroundColor: appColors.common.white,
   borderRadius: theme.spacing(1.5),
   padding: '1.5rem 1rem',
@@ -110,15 +110,21 @@ export const ProfileHeader = ({
       </FieldRow>
 
       {/* Profile Completeness */}
-      <CompletenessContainer>
-        <FieldLabel>{textContent.completenessLabel}</FieldLabel>
-        <ProgressColumn>
-          <StyledLinearProgress variant="determinate" value={completeness} aria-label={`${completeness}% complete`} />
-          <CompletenessLabel>
-            {completeness}% {textContent.completeText}
-          </CompletenessLabel>
-        </ProgressColumn>
-      </CompletenessContainer>
+      {typeof completeness === 'number' && (
+        <CompletenessContainer>
+          <FieldLabel>{textContent.completenessLabel}</FieldLabel>
+          <ProgressColumn>
+            <StyledLinearProgress
+              variant="determinate"
+              value={completeness}
+              aria-label={`${completeness}% ${textContent.completeText}`}
+            />
+            <CompletenessLabel>
+              {completeness}% {textContent.completeText}
+            </CompletenessLabel>
+          </ProgressColumn>
+        </CompletenessContainer>
+      )}
     </Container>
   );
 };

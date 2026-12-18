@@ -6,13 +6,13 @@ import Attributes from '@root/src/pages/sidepanel/sections/profile/Attributes';
 import BehaviorMetrics from '@root/src/pages/sidepanel/sections/profile/BehaviorMetrics';
 import Interests from '@root/src/pages/sidepanel/sections/profile/Interests';
 import ProfileMetadata from '@root/src/pages/sidepanel/sections/profile/ProfileMetadata';
+import { getProfileAttributes } from '@root/src/pages/sidepanel/utils/profileAttributes';
 interface ProfileSummaryTabProps {
   profile: any;
 }
 
 const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
   const [hasContent, setHasContent] = useState(false);
-  const [totalAttributes, setTotalAttributes] = useState(0);
   const [scores, setScores] = useState([]);
 
   const appendScore = (scoresArray, profileData, propertyName, label) => {
@@ -32,11 +32,6 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
   };
 
   useEffect(() => {
-    // total attributes available
-    if (profile?.data?.user) {
-      setTotalAttributes(Object.keys(profile.data.user).length);
-    }
-
     // populate content (for Interests component)
     if (profile?.data?.user?.lytics_content) {
       setHasContent(true);
@@ -81,16 +76,12 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
     });
   }, [profile?.data?.user?._modified]);
 
-  const lastAttributeText = useMemo(() => {
-    const user = profile?.data?.user;
-    if (!user) return 'Unknown';
+  const attributes = useMemo(() => getProfileAttributes(profile?.data?.user), [profile?.data?.user]);
 
-    const attributes = Object.keys(user).filter(
-      key => !key.startsWith('_') && !key.startsWith('score_') && key !== 'segments',
-    );
-
-    return attributes.length > 0 ? attributes[0] : 'Unknown';
-  }, [profile?.data?.user]);
+  const audiences = useMemo<string[]>(() => {
+    const segments = profile?.data?.user?.segments;
+    return Array.isArray(segments) ? segments : [];
+  }, [profile?.data?.user?.segments]);
 
   const interestsArray = useMemo(() => {
     const lyticsContent = profile?.data?.user?.lytics_content;
@@ -112,20 +103,15 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
         gap: '0.75rem',
         overflow: 'auto',
       }}>
-      {/* NEW: Profile Header Component */}
+      {/* Profile completeness is not passed: profiles have no completeness data to show. */}
       <ProfileHeader
         lyticsId={profile?.data?.user?._id || 'Unknown'}
         lastUid={profile?.data?.user?._uid || profile?.data?._uid || 'Unknown'}
-        completeness={78}
       />
 
-      <AudienceMembership
-        audiences={
-          profile?.data?.user?.segments || ['anonymous_profiles', 'smt_new', 'all', 'orc_experience_24bd33fc6ab8...']
-        }
-      />
+      <AudienceMembership audiences={audiences} />
 
-      <Attributes count={totalAttributes || 46} />
+      <Attributes attributes={attributes} />
 
       {scores.length > 0 && (
         <BehaviorMetrics
@@ -138,7 +124,7 @@ const ProfileSummary: React.FC<ProfileSummaryTabProps> = ({ profile }) => {
 
       <Interests hasData={hasContent} interests={interestsArray} />
 
-      <ProfileMetadata lastUpdated={lastUpdatedText} lastAttribute={lastAttributeText} />
+      <ProfileMetadata lastUpdated={lastUpdatedText} />
     </Box>
   );
 };

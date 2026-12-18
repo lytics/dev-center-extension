@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { hasTagConfig, hasProfile, getTagActivity, getTagConfig, getProfile, isPinned } from './domainStateHelpers';
+import {
+  hasTagConfig,
+  hasProfile,
+  hasProfileData,
+  getTagActivity,
+  getTagConfig,
+  getProfile,
+  isPinned,
+} from './domainStateHelpers';
 import { DomainState } from '@src/shared/storages/tabStateStorage';
 
 describe('domainStateHelpers', () => {
@@ -38,6 +46,21 @@ describe('domainStateHelpers', () => {
 
     it('should return false when state is null', () => {
       expect(hasTagConfig(null)).toBe(false);
+    });
+  });
+
+  describe('hasProfileData', () => {
+    it('is true once the tag has sent a profile, even one without attributes', () => {
+      expect(hasProfileData({ data: { user: { _id: 'id-1' } } })).toBe(true);
+      expect(hasProfileData({ data: {} })).toBe(true);
+    });
+
+    it('is false when no profile has arrived', () => {
+      expect(hasProfileData(null)).toBe(false);
+      expect(hasProfileData(undefined)).toBe(false);
+      expect(hasProfileData({})).toBe(false);
+      expect(hasProfileData({ data: null })).toBe(false);
+      expect(hasProfileData('{}')).toBe(false);
     });
   });
 

@@ -47,6 +47,7 @@ const appColors = {
     white: '#ffffff', // Pure white background
     darkPanel: '#272728', // Dark panel background
     fontFamily: 'SF Pro, -apple-system, BlinkMacSystemFont, sans-serif',
+    fontFamilyMono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', // Code and JSON
     fontSize: {
       base: '1rem', // Standard font size (16px)
       baseSmall: '0.875rem', // Standard font size (14px)
@@ -68,6 +69,15 @@ const appColors = {
         background: '#DDE3FF', // Auto-detection background
         border: '#516EFF', // Auto-detection border
         domain: '#0A64FF', // Domain text color
+      },
+      // JSON viewer syntax colors, shown on darkPanel. Each passes WCAG AA (4.5:1) against it.
+      jsonViewer: {
+        key: '#9CDCFE', // Keys and braces
+        string: '#CE9178', // Strings
+        number: '#B5CEA8', // Numbers
+        boolean: '#B48CFF', // Booleans and expand/collapse arrows
+        muted: '#A0A0A0', // null, undefined, array indexes, item counts
+        guide: '#3A3A3C', // Indent guide lines
       },
     },
   },

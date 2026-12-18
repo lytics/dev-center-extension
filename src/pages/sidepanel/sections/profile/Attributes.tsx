@@ -1,11 +1,16 @@
-import React from 'react';
-import { Box, Stack, Typography, Link } from '@mui/material';
+import React, { useId, useMemo, useState } from 'react';
+import { Box, Button, Link, Stack, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import { ProfileAttribute } from '@root/src/pages/sidepanel/utils/profileAttributes';
 import { appColors } from '@root/src/theme/palette';
 import { appContent } from '@root/src/shared/content/appContent';
 
+/** How many attributes show before "Show all". */
+export const ATTRIBUTES_PREVIEW_LIMIT = 5;
+
 interface AttributesProps {
-  count: number;
+  attributes: ProfileAttribute[];
+  previewLimit?: number;
   textContent?: typeof appContent.attributes;
 }
 
@@ -47,6 +52,65 @@ const CountBadge = styled(Box)(({ theme }) => ({
   color: appColors.neutral[900],
 }));
 
+const AttributeList = styled('dl')(() => ({
+  margin: 0,
+  display: 'flex',
+  flexDirection: 'column',
+}));
+
+const AttributeRow = styled('div')(({ theme }) => ({
+  display: 'flex',
+  gap: theme.spacing(1.5),
+  padding: theme.spacing(1, 0),
+  borderTop: `1px solid ${appColors.neutral[500]}`,
+  '&:first-of-type': {
+    borderTop: 'none',
+    paddingTop: 0,
+  },
+}));
+
+const AttributeName = styled('dt')(() => ({
+  margin: 0,
+  flex: '0 0 40%',
+  minWidth: 0,
+  fontFamily: appColors.common.fontFamilyMono,
+  fontSize: appColors.common.fontSize.small,
+  color: appColors.neutral[600],
+  overflowWrap: 'anywhere',
+}));
+
+const AttributeValue = styled('dd')(() => ({
+  margin: 0,
+  flex: 1,
+  minWidth: 0,
+  fontFamily: appColors.common.fontFamily,
+  fontSize: appColors.common.fontSize.small,
+  fontWeight: appColors.common.fontWeight.medium,
+  color: appColors.neutral[900],
+  overflowWrap: 'anywhere',
+  // Long values (lists, objects) stop after 3 lines; the title attribute holds the whole value
+  display: '-webkit-box',
+  WebkitBoxOrient: 'vertical',
+  WebkitLineClamp: 3,
+  overflow: 'hidden',
+}));
+
+const EmptyValue = styled('span')(() => ({
+  color: appColors.common.colors.textSecondary,
+}));
+
+const ToggleButton = styled(Button)(() => ({
+  alignSelf: 'flex-start',
+  color: appColors.common.colors.accent,
+  fontWeight: appColors.common.fontWeight.semiBold,
+  textTransform: 'none',
+}));
+
+const EmptyText = styled(Typography)(() => ({
+  fontSize: appColors.common.fontSize.small,
+  color: appColors.neutral[600],
+}));
+
 const DescriptionBox = styled(Box)(({ theme }) => ({
   width: '100%',
   padding: theme.spacing(1.5),
@@ -73,13 +137,51 @@ const StyledLink = styled(Link)(() => ({
   },
 }));
 
-export const Attributes = ({ count, textContent = appContent.attributes }: AttributesProps): JSX.Element => {
+export const Attributes = ({
+  attributes,
+  previewLimit = ATTRIBUTES_PREVIEW_LIMIT,
+  textContent = appContent.attributes,
+}: AttributesProps): JSX.Element => {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+
+  const hasMore = attributes.length > previewLimit;
+  const visibleAttributes = useMemo(
+    () => (expanded || !hasMore ? attributes : attributes.slice(0, previewLimit)),
+    [attributes, expanded, hasMore, previewLimit],
+  );
+
   return (
-    <Container>
+    <Container component="section" aria-label={textContent.title}>
       <HeaderRow>
         <TitleText>{textContent.title}</TitleText>
-        <CountBadge>{count}</CountBadge>
+        <CountBadge>{attributes.length}</CountBadge>
       </HeaderRow>
+
+      {attributes.length > 0 ? (
+        <AttributeList id={listId}>
+          {visibleAttributes.map(({ name, value }) => (
+            <AttributeRow key={name}>
+              <AttributeName>{name}</AttributeName>
+              <AttributeValue title={value || undefined}>
+                {value || <EmptyValue>{textContent.emptyValue}</EmptyValue>}
+              </AttributeValue>
+            </AttributeRow>
+          ))}
+        </AttributeList>
+      ) : (
+        <EmptyText>{textContent.emptyMessage}</EmptyText>
+      )}
+
+      {hasMore && (
+        <ToggleButton
+          size="small"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded(isExpanded => !isExpanded)}>
+          {expanded ? textContent.showLessLabel : `${textContent.showAllLabel} (${attributes.length})`}
+        </ToggleButton>
+      )}
 
       <DescriptionBox>
         <DescriptionText>

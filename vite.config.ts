@@ -40,10 +40,6 @@ export default defineConfig({
     viteStaticCopy({
       targets: [
         {
-          src: 'rules.json',
-          dest: '.',
-        },
-        {
           src: 'src/assets/img/**.png',
           dest: 'assets/img',
         },

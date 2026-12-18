@@ -18,16 +18,6 @@ export const appContent = {
 
   // EnabledState Component
   enabledState: {
-    title: 'Lytics SDK detected',
-    buttonText: 'Configure domain',
-    pinnedUrlText: {
-      prefix: 'Wait a minute! You are currently analyzing ',
-      suffix: ". If you'd like to analyze this domain instead pin it below.",
-      suffixAnotherTab: " in another tab. If you'd like to analyze this domain instead pin it below.",
-    },
-    documentationLinkText: 'documentation',
-    noPinnedUrlText:
-      "To analyze this domain, add it to your configured domains list. If you haven't yet installed the Lytics tag, please refer to our Lytics JavaScript SDK ",
     adBlockerNotice: 'Using an Ad Blocker? You may need to disable it temporarily to use this extension.',
     noSdkTitle: 'No Lytics SDK available for this domain',
     noSdkDescription:
@@ -71,11 +61,15 @@ export const appContent = {
       enabled: 'Enabled',
       disabled: 'Disabled',
       defaultStream: 'default',
-      lastActivity: 'Last Activity',
       Requestoday: 'Request Today',
-      dataCollection: 'Data Collection',
-      active: 'Active',
     },
+  },
+
+  // RecentActivity Component (Status page)
+  recentActivity: {
+    title: 'Recent Activity',
+    seeAllLabel: 'See all',
+    emptyMessage: 'No activity yet',
   },
 
   // Future components can add their content here
@@ -150,6 +144,19 @@ export const appContent = {
   // AudienceMembership Component
   audienceMembership: {
     title: 'Audience Membership',
+    emptyText: 'No audiences available for this profile.',
+  },
+
+  // NoProfileState Component
+  noProfile: {
+    title: 'No profile yet',
+    description: "The tag hasn't sent a profile for this visitor. It shows here as soon as the tag loads one.",
+    preloadOffBefore: "This tag's config has",
+    preloadSetting: 'entity.preload: false',
+    preloadOffAfter: ", so it doesn't fetch the visitor's profile when the page loads.",
+    preloadOffHintBefore: 'The profile shows here once the page calls',
+    loadEntityCall: 'jstag.loadEntity()',
+    preloadOffHintAfter: ', or after preload is turned on.',
   },
 
   // Attributes Component
@@ -160,6 +167,10 @@ export const appContent = {
     learnMoreText: 'Learn more',
     learnMoreUrl: 'https://docs.lytics.com/docs/developer-attributes',
     learnMoreAriaLabel: 'Learn more about configuring attributes',
+    emptyMessage: 'This profile has no attributes shared with the web.',
+    emptyValue: '—',
+    showAllLabel: 'Show all',
+    showLessLabel: 'Show less',
   },
 
   // BehaviorMetrics Component
@@ -180,7 +191,6 @@ export const appContent = {
   // ProfileMetadata Component
   profileMetadata: {
     lastUpdatedLabel: 'Profile Last Updated',
-    lastAttributeLabel: 'Last Attribute',
   },
 
   // TagActivity Component

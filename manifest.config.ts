@@ -7,16 +7,10 @@ export default defineManifest({
   name: pkg.title,
   version: pkg.version,
   description: pkg.description,
+  // Every site: the content script looks for the Lytics tag on any page, and webRequest reads
+  // *.lytics.io requests (and the tab URLs they come from). This also exposes tab URLs, so the
+  // `tabs` permission isn't needed.
   host_permissions: ['<all_urls>'],
-  declarative_net_request: {
-    rule_resources: [
-      {
-        id: 'lyticsBlockRule',
-        enabled: true,
-        path: 'rules.json',
-      },
-    ],
-  },
   side_panel: {
     default_path: 'src/pages/sidepanel/index.html',
   },
@@ -39,16 +33,8 @@ export default defineManifest({
       js: ['src/pages/content/index.ts'],
     },
   ],
-  permissions: [
-    'storage',
-    'activeTab',
-    'tabs',
-    'webRequest',
-    'declarativeNetRequest',
-    'declarativeNetRequestFeedback',
-    'sidePanel',
-    'management',
-  ],
+  // Keep this list minimal: each permission adds install warnings and attack surface.
+  permissions: ['storage', 'webRequest', 'sidePanel'],
   web_accessible_resources: [
     {
       resources: [

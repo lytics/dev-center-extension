@@ -30,9 +30,8 @@ const storage = createStorage<string>(AutoDetectedDomainsStorageKey, '', {
  * This prevents the storage from growing indefinitely and maintains performance.
  *
  * Cleanup is triggered:
- * - When recording new detections (to maintain bounds)
- * - On extension startup/installation (to clean legacy data)
- * - Potentially on a time interval (checked before recording)
+ * - On extension install/update
+ * - When recording a detection, if the last cleanup was more than cleanupIntervalHours ago
  */
 const CLEANUP_CONFIG = {
   maxAgeDays: 30, // Remove domains older than 30 days
@@ -43,6 +42,7 @@ const CLEANUP_CONFIG = {
 type AutoDetectedDomainsStorage = BaseStorage<string> & {
   translate: (state: string) => AutoDetectedDomainsState;
   getDomain: (domain: string) => Promise<AutoDetectedDomain | null>;
+  recordDomain: (domain: string, confidence: number) => Promise<void>;
   cleanup: () => Promise<void>;
   shouldRunCleanup: () => Promise<boolean>;
 };
@@ -64,6 +64,32 @@ export const autoDetectedDomainsStore: AutoDetectedDomainsStorage = {
     const currentState = await this.get();
     const state = this.translate(currentState);
     return state.domains[domain] || null;
+  },
+
+  /**
+   * Records that the Lytics tag was detected on a domain, then cleans up if it's due.
+   * Keeps when the domain was first seen and counts detections. `lastCleanup` is only changed by cleanup(),
+   * so the time-based cleanup actually runs.
+   */
+  async recordDomain(domain: string, confidence: number): Promise<void> {
+    const now = Date.now();
+    const state = this.translate(await this.get());
+    const existing = state.domains[domain];
+
+    state.domains[domain] = {
+      domain,
+      firstSeen: existing?.firstSeen ?? now,
+      lastSeen: now,
+      tagRequests: existing?.tagRequests ?? [],
+      confidence,
+      autoEnabled: true,
+      requestCount: (existing?.requestCount ?? 0) + 1,
+    };
+    await this.set(JSON.stringify(state));
+
+    if (await this.shouldRunCleanup()) {
+      await this.cleanup();
+    }
   },
 
   /**
