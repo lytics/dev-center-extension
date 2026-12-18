@@ -1,24 +1,39 @@
 import { BaseStorage, createStorage, StorageType } from '@src/shared/storages/base';
-import { EmitLog } from '@src/shared/components/EmitLog';
 
-const TokenStorageKey = 'lyticsToken';
+/** A Lytics API token the user connected for one account. */
+export interface LyticsTokenConnection {
+  token: string;
+  /** The account's name, as Lytics gave it when the token was checked. */
+  accountName: string;
+  connectedAt: number;
+}
 
-type TokenStorage = BaseStorage<string> & {
-  clear: () => void;
-};
+/** Connected tokens, by the Lytics account ID tags use (`cid`). */
+export type LyticsTokenConnections = Record<string, LyticsTokenConnection>;
 
-const storage = createStorage<string>(TokenStorageKey, '', {
-  storageType: StorageType.Local,
-  liveUpdate: true,
-});
+export interface LyticsTokenStorage extends BaseStorage<LyticsTokenConnections> {
+  connect: (accountId: string, connection: LyticsTokenConnection) => Promise<void>;
+  disconnect: (accountId: string) => Promise<void>;
+}
 
-const tokenStore: TokenStorage = {
+const LYTICS_TOKENS_STORAGE_KEY = 'lyticsApiTokens';
+
+/**
+ * Session storage, so Chrome forgets the tokens when it closes. No storage in the extension opens session
+ * storage to content scripts, so the tokens stay out of the scripts that run in every page.
+ */
+const storage = createStorage<LyticsTokenConnections>(
+  LYTICS_TOKENS_STORAGE_KEY,
+  {},
+  { storageType: StorageType.Session, liveUpdate: true },
+);
+
+/** Lytics API tokens the user connected, at most one per account. */
+export const lyticsTokenStore: LyticsTokenStorage = {
   ...storage,
-  clear: () => {
-    chrome.storage.local.remove(TokenStorageKey, () => {
-      EmitLog({ name: 'storage', payload: { msg: `Data associated with ${TokenStorageKey} cleared.` } });
-    });
-  },
+  connect: (accountId, connection) => storage.set(current => ({ ...(current ?? {}), [accountId]: connection })),
+  disconnect: accountId =>
+    storage.set(current => Object.fromEntries(Object.entries(current ?? {}).filter(([id]) => id !== accountId))),
 };
 
-export default tokenStore;
+export default lyticsTokenStore;

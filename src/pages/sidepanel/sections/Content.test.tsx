@@ -57,6 +57,10 @@ describe('Content', () => {
     expect(screen.getByText("What it's about")).toBeInTheDocument();
     expect(screen.getByLabelText('Widgets: 82%')).toBeInTheDocument();
     expect(screen.getByLabelText('widgets collection')).toBeInTheDocument();
+
+    expect(screen.getByRole('region', { name: 'Analyze this page' })).toHaveTextContent(
+      'Have Lytics fetch and analyze this page again now',
+    );
   });
 
   it('says when Lytics has no document for the page, with a link to the Content Index', async () => {
@@ -70,6 +74,9 @@ describe('Content', () => {
     expect(within(message).getByRole('link', { name: 'Open the Content Index' })).toHaveAttribute(
       'href',
       'https://app.lytics.com/content/index',
+    );
+    expect(screen.getByRole('region', { name: 'Analyze this page' })).toHaveTextContent(
+      'and add it to the Content Index',
     );
   });
 

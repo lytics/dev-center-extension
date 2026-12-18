@@ -12,6 +12,8 @@ import {
   parseContentRecommendation,
   shouldRetryLyticsRequest,
   toDocumentLookupUrl,
+  analyzeContentPage,
+  getAnalyzeProblem,
 } from './lyticsContentApi';
 
 const documentEntity = {
@@ -214,5 +216,58 @@ describe('shouldRetryLyticsRequest', () => {
     expect(shouldRetryLyticsRequest(1, new LyticsApiError(500, 'oops'))).toBe(true);
     expect(shouldRetryLyticsRequest(2, new LyticsApiError(500, 'oops'))).toBe(false);
     expect(shouldRetryLyticsRequest(0, new LyticsApiError(401, 'Unauthorized'))).toBe(false);
+  });
+});
+
+describe('analyzeContentPage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("posts the page's address with the token in the Authorization header and no body", async () => {
+    const fetchSpy = mockFetch(jsonResponse(200, { status: 200, message: 'success', data: {} }));
+
+    await analyzeContentPage('token-abc', 'https://shop.example.com/cart?email=a%40b.com#top');
+
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://api.lytics.io/api/content/doc/classify?url=https%3A%2F%2Fshop.example.com%2Fcart');
+    expect(String(url)).not.toContain('token-abc');
+    expect(init).toEqual(
+      expect.objectContaining({ method: 'POST', headers: { Authorization: 'token-abc' }, credentials: 'omit' }),
+    );
+    expect(init?.body).toBeUndefined();
+  });
+
+  it("doesn't ask about pages Lytics can't look up", async () => {
+    const fetchSpy = mockFetch(jsonResponse(200, {}));
+
+    await expect(analyzeContentPage('token-abc', 'http://localhost:3000/')).rejects.toMatchObject({
+      code: 'BADREQ-001',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('passes on why Lytics refused', async () => {
+    const message = 'Error enriching url; url path is not in the account setting "Content paths allowlist"';
+    mockFetch(jsonResponse(400, { status: 400, message }));
+
+    await expect(analyzeContentPage('token-abc', 'https://shop.example.com/cart')).rejects.toMatchObject({
+      status: 400,
+      message,
+    });
+  });
+});
+
+describe('getAnalyzeProblem', () => {
+  it.each([
+    [new LyticsApiError(400, 'Could not parse URL', 'BADREQ-001'), 'unsupported-url'],
+    [new LyticsApiError(401, 'Content not enabled for account'), 'not-enabled'],
+    [new LyticsApiError(401, 'Could not validate token'), 'rejected'],
+    [new LyticsApiError(403, 'Forbidden'), 'no-permission'],
+    [new LyticsApiError(400, 'Error enriching url; contact Lytics support'), 'refused'],
+    [new LyticsApiError(500, 'oops'), 'failed'],
+    [new TypeError('Failed to fetch'), 'failed'],
+  ])('maps %s to %s', (error, problem) => {
+    expect(getAnalyzeProblem(error)).toBe(problem);
   });
 });

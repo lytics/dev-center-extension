@@ -183,6 +183,44 @@ export const appContent = {
     retryLabel: 'Try again',
   },
 
+  // AnalyzePage Component: analyze the page with an API token connected for the account
+  analyzePage: {
+    title: 'Analyze this page',
+    newPageDescription: 'Have Lytics fetch and analyze this page now, and add it to the Content Index.',
+    knownPageDescription: "Have Lytics fetch and analyze this page again now, for example after you've changed it.",
+    analyzeLabel: 'Analyze this page',
+    reanalyzeLabel: 'Analyze again',
+    analyzingLabel: 'Analyzing…',
+    analyzedMessage: 'Lytics analyzed this page. It can take a minute for the changes to show here.',
+    checkAgainLabel: 'Check again',
+    connectPrompt: 'This needs a Lytics API token for this account.',
+    connectLabel: 'Connect a token',
+    tokenFieldLabel: 'Lytics API token',
+    tokenHelp:
+      'Use a token with the Content Manager role and an expiry date. The extension keeps it until Chrome closes, sends it only to the Lytics API, and uses it only for this account.',
+    createTokenLinkText: 'Create a token in Lytics',
+    connectSubmitLabel: 'Connect',
+    connectingLabel: 'Checking…',
+    cancelLabel: 'Cancel',
+    connectedAs: 'Using a token for {account}.',
+    disconnectLabel: 'Disconnect',
+    tokenProblems: {
+      rejected: "Lytics didn't accept this token. Check that it's complete and hasn't expired.",
+      noPermission: "This token isn't allowed to read its account, which the extension checks before using it.",
+      otherAccount: "This token is for {account}, not this page's account.",
+      failed: "Couldn't check the token. Try again.",
+    },
+    analyzeProblems: {
+      unsupportedUrl: "Lytics can't analyze this page's address.",
+      notEnabled: "Content isn't turned on for this account.",
+      rejected:
+        "Lytics didn't accept the token. It may have expired or been revoked: disconnect it and connect a new one.",
+      noPermission: "This token can't change content. Use one with the Content Manager role.",
+      refused: "Lytics didn't analyze this page: {message}",
+      failed: "Couldn't analyze this page. Try again.",
+    },
+  },
+
   // ContentHealth Component: the checks the Lytics app runs on a document
   contentHealth: {
     title: 'Content health',

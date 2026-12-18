@@ -6,6 +6,7 @@ import { getDocumentProblem, toDocumentLookupUrl } from '@root/src/pages/sidepan
 import InfoCard from '@root/src/pages/sidepanel/components/InfoCard';
 import { SectionHeader } from '@root/src/pages/sidepanel/components/SectionHeader';
 import { useContentDocument } from '@root/src/pages/sidepanel/hooks/query-hooks/useContentDocument';
+import AnalyzePage from '@root/src/pages/sidepanel/sections/content/AnalyzePage';
 import ContentHealth from '@root/src/pages/sidepanel/sections/content/ContentHealth';
 import DocumentHeader from '@root/src/pages/sidepanel/sections/content/DocumentHeader';
 import AudienceMembership from '@root/src/pages/sidepanel/sections/profile/AudienceMembership';
@@ -67,7 +68,13 @@ const StyledRetryButton = styled(Button)(() => ({
   textTransform: 'none',
 }));
 
-const DocumentDetails = ({ document }: { document: ContentDocument }): JSX.Element => {
+interface DocumentDetailsProps {
+  document: ContentDocument;
+  /** Actions on the page, shown after its content health. */
+  actions: React.ReactNode;
+}
+
+const DocumentDetails = ({ document, actions }: DocumentDetailsProps): JSX.Element => {
   const topics = useMemo(
     () =>
       getTopTopics(document.topics, DOCUMENT_TOPICS_LIMIT).map(topic => ({
@@ -81,6 +88,7 @@ const DocumentDetails = ({ document }: { document: ContentDocument }): JSX.Eleme
     <>
       <DocumentHeader document={document} />
       <ContentHealth document={document} />
+      {actions}
       <Interests hasData={topics.length > 0} interests={topics} textContent={appContent.documentTopics} />
       <AudienceMembership audiences={document.collections} textContent={appContent.documentCollections} />
     </>
@@ -93,7 +101,8 @@ const DocumentDetails = ({ document }: { document: ContentDocument }): JSX.Eleme
  */
 export const Content = ({ accountId, pageUrl, textContent = appContent.contentPage }: ContentProps): JSX.Element => {
   const query = useContentDocument(accountId, pageUrl);
-  const canLookUp = Boolean(toDocumentLookupUrl(pageUrl));
+  const lookupUrl = toDocumentLookupUrl(pageUrl);
+  const canLookUp = Boolean(lookupUrl);
 
   const renderBody = (): React.ReactNode => {
     if (!accountId) {
@@ -125,16 +134,22 @@ export const Content = ({ accountId, pageUrl, textContent = appContent.contentPa
         </InfoCard>
       );
     }
+    // Keyed by the page, so a message about one page doesn't stay up on the next
+    const isInIndex = query.data.status === 'found';
+    const actions = <AnalyzePage key={lookupUrl} accountId={accountId} pageUrl={pageUrl} isInIndex={isInIndex} />;
     if (query.data.status === 'not-found') {
       return (
-        <InfoCard title={textContent.notFoundTitle} body={textContent.notFoundBody}>
-          <StyledLink href={LYTICS_CONTENT_INDEX_URL} target="_blank" rel="noopener noreferrer">
-            {textContent.contentIndexLinkText}
-          </StyledLink>
-        </InfoCard>
+        <>
+          <InfoCard title={textContent.notFoundTitle} body={textContent.notFoundBody}>
+            <StyledLink href={LYTICS_CONTENT_INDEX_URL} target="_blank" rel="noopener noreferrer">
+              {textContent.contentIndexLinkText}
+            </StyledLink>
+          </InfoCard>
+          {actions}
+        </>
       );
     }
-    return <DocumentDetails document={query.data.document} />;
+    return <DocumentDetails document={query.data.document} actions={actions} />;
   };
 
   return (

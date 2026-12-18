@@ -1,21 +1,20 @@
+import {
+  asNumber,
+  asString,
+  isRecord,
+  LyticsApiError,
+  readJson,
+  readV1Message,
+  RequestOptions,
+  tokenHeaders,
+} from '@root/src/pages/sidepanel/api/lyticsApi';
 import { LYTICS_API_URL } from '@root/src/shared/lyticsUrls';
 import { ContentDocument, ContentRecommendation } from '@root/src/shared/models/contentModel';
 
+export { LyticsApiError };
+
 /** How many recommendations to ask for. */
 export const RECOMMENDATION_LIMIT = 10;
-
-/** A Lytics API answer other than success, with the status and the API's own error code or message. */
-export class LyticsApiError extends Error {
-  readonly status: number;
-  readonly code?: string;
-
-  constructor(status: number, message: string, code?: string) {
-    super(message);
-    this.name = 'LyticsApiError';
-    this.status = status;
-    this.code = code;
-  }
-}
 
 export type ContentDocumentResult = { status: 'found'; document: ContentDocument } | { status: 'not-found' };
 
@@ -31,27 +30,8 @@ export type RecommendationProblem =
 /** Why a page's document couldn't be shown, from the API's answer. */
 export type DocumentProblem = 'unsupported-url' | 'unknown-account' | 'failed';
 
-interface RequestOptions {
-  signal?: AbortSignal;
-}
-
-type JsonRecord = Record<string, unknown>;
-
-const isRecord = (value: unknown): value is JsonRecord =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-const asString = (value: unknown): string | undefined =>
-  typeof value === 'string' && value.trim() !== '' ? value : undefined;
-
-// The API sends some numbers as strings (httpstatus, httpfailures)
-const asNumber = (value: unknown): number | undefined => {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
-};
+/** Why Lytics didn't analyze a page, from the API's answer. */
+export type AnalyzeProblem = 'unsupported-url' | 'not-enabled' | 'rejected' | 'no-permission' | 'refused' | 'failed';
 
 const asBoolean = (value: unknown): boolean => value === true || value === 'true';
 
@@ -70,14 +50,6 @@ const withPositiveWeights = (weights: Record<string, number>): Record<string, nu
 
 const asStringList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string' && entry !== '') : [];
-
-const readJson = async (response: Response): Promise<unknown> => {
-  try {
-    return await response.json();
-  } catch {
-    return undefined;
-  }
-};
 
 /**
  * The page address Lytics looks documents up by: scheme, host and path. Lytics ignores the query string
@@ -148,9 +120,6 @@ const readV2Error = (body: unknown): { code?: string; message?: string } => {
   return isRecord(first) ? { code: asString(first.code), message: asString(first.message) } : {};
 };
 
-/** v1 endpoints answer errors as `{ status, message }`. */
-const readV1Message = (body: unknown): string | undefined => (isRecord(body) ? asString(body.message) : undefined);
-
 /**
  * Looks up the document Lytics keeps for a page. This endpoint needs no API token, and Lytics answers it for
  * any account; the extension calls it from the side panel, where its host access covers CORS.
@@ -209,6 +178,45 @@ export const fetchContentRecommendations = async (
 
   const items = isRecord(body) && Array.isArray(body.data) ? body.data : [];
   return items.map(parseContentRecommendation).filter((item): item is ContentRecommendation => item !== undefined);
+};
+
+/**
+ * Has Lytics fetch and analyze a page now and save it as a document, like "Analyze URL" in the Content Index.
+ * Lytics acts on the token's own account. The token needs permission to update content documents, which the
+ * Content Manager role has. Lytics saves the document in the background, so it can take a moment to show up.
+ */
+export const analyzeContentPage = async (
+  token: string,
+  pageUrl: string,
+  { signal }: RequestOptions = {},
+): Promise<void> => {
+  const lookupUrl = toDocumentLookupUrl(pageUrl);
+  if (!lookupUrl) {
+    throw new LyticsApiError(400, 'Could not parse URL', 'BADREQ-001');
+  }
+
+  // No body: the endpoint reads a body as text to analyze, and it won't take text and a URL together.
+  const response = await fetch(`${LYTICS_API_URL}/api/content/doc/classify?url=${encodeURIComponent(lookupUrl)}`, {
+    method: 'POST',
+    headers: tokenHeaders(token),
+    credentials: 'omit',
+    signal,
+  });
+
+  if (!response.ok) {
+    const body = await readJson(response);
+    throw new LyticsApiError(response.status, readV1Message(body) ?? response.statusText);
+  }
+};
+
+export const getAnalyzeProblem = (error: unknown): AnalyzeProblem => {
+  if (!(error instanceof LyticsApiError)) return 'failed';
+  if (error.code === 'BADREQ-001') return 'unsupported-url';
+  if (error.status === 401) return /not enabled/i.test(error.message) ? 'not-enabled' : 'rejected';
+  if (error.status === 403) return 'no-permission';
+  // Lytics explains these in words: an account setting (allowlists, blocklists, dates) that rules the page out
+  if (error.status === 400) return 'refused';
+  return 'failed';
 };
 
 export const getDocumentProblem = (error: unknown): DocumentProblem => {
