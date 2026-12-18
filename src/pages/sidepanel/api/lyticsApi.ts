@@ -41,6 +41,13 @@ export const readJson = async (response: Response): Promise<unknown> => {
   }
 };
 
+/**
+ * Lytics answers 403 "No token", on every route, for a token it has no record of: one that was deleted, or
+ * mistyped. Unlike other 403s, that isn't a missing permission: Lytics didn't accept the token.
+ */
+export const isUnknownToken = (error: unknown): boolean =>
+  error instanceof LyticsApiError && error.status === 403 && /\bno token\b/i.test(error.message);
+
 /** v1 endpoints answer errors as `{ status, message }`. */
 export const readV1Message = (body: unknown): string | undefined =>
   isRecord(body) ? asString(body.message) : undefined;

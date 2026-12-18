@@ -2,6 +2,7 @@ import {
   asNumber,
   asString,
   isRecord,
+  isUnknownToken,
   LyticsApiError,
   readJson,
   readV1Message,
@@ -213,6 +214,7 @@ export const getAnalyzeProblem = (error: unknown): AnalyzeProblem => {
   if (!(error instanceof LyticsApiError)) return 'failed';
   if (error.code === 'BADREQ-001') return 'unsupported-url';
   if (error.status === 401) return /not enabled/i.test(error.message) ? 'not-enabled' : 'rejected';
+  if (isUnknownToken(error)) return 'rejected';
   if (error.status === 403) return 'no-permission';
   // Lytics explains these in words: an account setting (allowlists, blocklists, dates) that rules the page out
   if (error.status === 400) return 'refused';

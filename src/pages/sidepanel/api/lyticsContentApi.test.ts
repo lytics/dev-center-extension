@@ -264,6 +264,7 @@ describe('getAnalyzeProblem', () => {
     [new LyticsApiError(401, 'Content not enabled for account'), 'not-enabled'],
     [new LyticsApiError(401, 'Could not validate token'), 'rejected'],
     [new LyticsApiError(403, 'Forbidden'), 'no-permission'],
+    [new LyticsApiError(403, 'Not authorized: No token'), 'rejected'],
     [new LyticsApiError(400, 'Error enriching url; contact Lytics support'), 'refused'],
     [new LyticsApiError(500, 'oops'), 'failed'],
     [new TypeError('Failed to fetch'), 'failed'],

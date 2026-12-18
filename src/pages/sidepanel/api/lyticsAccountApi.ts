@@ -2,6 +2,7 @@ import {
   asNumber,
   asString,
   isRecord,
+  isUnknownToken,
   JsonRecord,
   LyticsApiError,
   readJson,
@@ -47,6 +48,17 @@ export class TokenAccountUnverifiableError extends Error {
   constructor() {
     super('Lytics did not say which account this token acts on');
     this.name = 'TokenAccountUnverifiableError';
+  }
+}
+
+/** Lytics didn't accept the token: whoami checks no role, so any 401 or 403 from it means this. */
+export class TokenNotAcceptedError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'TokenNotAcceptedError';
+    this.status = status;
   }
 }
 
@@ -113,7 +125,7 @@ const fetchAccountFromReadableData = async (token: string, signal?: AbortSignal)
     const account = accountFromList(listData(await getJson('/api/account', token, signal)));
     if (account) return account;
   } catch (error) {
-    if (!(error instanceof LyticsApiError && error.status === 403)) throw error;
+    if (!(error instanceof LyticsApiError && error.status === 403) || isUnknownToken(error)) throw error;
   }
 
   const account = accountFromContentConfigs(listData(await getJson('/api/content/config', token, signal)));
@@ -123,8 +135,9 @@ const fetchAccountFromReadableData = async (token: string, signal?: AbortSignal)
 
 /**
  * Who a token is. GET /v2/whoami answers for any valid token, whatever its roles, with the account's name and
- * the token's expiry. Where Lytics doesn't have it yet, or answers in a shape this doesn't know, the check
- * falls back to what the token can read, which also gives the definite answer for a token Lytics refuses.
+ * the token's expiry. It checks no role, so a 401 or 403 from it means Lytics didn't accept the token, whatever
+ * the message says. Before Lytics has it, the route doesn't exist and Lytics answers 404 without looking at the
+ * token. Then, or if it answers in a shape this doesn't know, the check falls back to what the token can read.
  */
 export const fetchTokenIdentity = async (token: string, { signal }: RequestOptions = {}): Promise<TokenIdentity> => {
   try {
@@ -132,6 +145,9 @@ export const fetchTokenIdentity = async (token: string, { signal }: RequestOptio
     if (identity) return identity;
   } catch (error) {
     if (signal?.aborted) throw error;
+    if (error instanceof LyticsApiError && (error.status === 401 || error.status === 403)) {
+      throw new TokenNotAcceptedError(error.status, error.message);
+    }
   }
   return { account: await fetchAccountFromReadableData(token, signal) };
 };
@@ -156,9 +172,11 @@ export const verifyTokenForAccount = async (
 export const getTokenProblem = (error: unknown): TokenProblem => {
   if (error instanceof TokenAccountMismatchError) return 'other-account';
   if (error instanceof TokenAccountUnverifiableError) return 'unverifiable';
+  if (error instanceof TokenNotAcceptedError) return 'rejected';
   if (error instanceof LyticsApiError) {
-    // Lytics answers 401 for a token it doesn't accept, and 403 for one without the permission
-    if (error.status === 401) return 'rejected';
+    // From the fallback endpoints: 401 for a token Lytics doesn't accept, 403 for one without the permission,
+    // except the 403 "No token" Lytics answers for a token it has no record of
+    if (error.status === 401 || isUnknownToken(error)) return 'rejected';
     if (error.status === 403) return 'no-permission';
   }
   return 'failed';

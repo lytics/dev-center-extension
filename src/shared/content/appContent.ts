@@ -208,7 +208,8 @@ export const appContent = {
     expiredOn: 'It expired {date}: disconnect it and connect a new one.',
     disconnectLabel: 'Disconnect',
     tokenProblems: {
-      rejected: "Lytics didn't accept this token. Check that it's complete and hasn't expired.",
+      rejected:
+        "Lytics didn't accept this token. Check that it's complete, and that it hasn't expired or been deleted.",
       noPermission:
         "This token can't read its account or the account's content settings, so the extension can't check which account it's for. Use one with the Content Manager role.",
       otherAccount: "This token is for {account}, not this page's account.",

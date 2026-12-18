@@ -8,6 +8,7 @@ import {
   getTokenProblem,
   TokenAccountMismatchError,
   TokenAccountUnverifiableError,
+  TokenNotAcceptedError,
   verifyTokenForAccount,
 } from './lyticsAccountApi';
 
@@ -21,6 +22,7 @@ const contentConfigs = (...data: unknown[]) => success(data);
 const notFound = jsonResponse(404, { status: 404, message: 'Not Found' });
 const forbidden = jsonResponse(403, { status: 403, message: 'Forbidden' });
 const unauthorized = jsonResponse(401, { status: 401, message: 'Could not validate token' });
+const noToken = jsonResponse(403, { status: 403, message: 'Not authorized: No token' });
 
 const requestedPaths = (fetchSpy: ReturnType<typeof mockFetch>) =>
   fetchSpy.mock.calls.map(([url]) => String(url).replace('https://api.lytics.io', ''));
@@ -120,11 +122,39 @@ describe('fetchTokenIdentity', () => {
     });
   });
 
-  it('passes on what Lytics says about a token it refuses', async () => {
-    const fetchSpy = mockFetch(unauthorized);
+  it.each([
+    ['401', unauthorized],
+    ['403 for a token Lytics has no record of', noToken],
+    // whoami checks no role, so a 403 from it means the same, however Lytics words it
+    ['403 worded some other way', jsonResponse(403, { status: 403, message: 'Not authorized: Access denied' })],
+  ])("stops at whoami's %s: Lytics didn't accept the token", async (_, response) => {
+    const fetchSpy = mockFetch(response);
+
+    const error = await fetchTokenIdentity(TOKEN).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TokenNotAcceptedError);
+    expect(getTokenProblem(error)).toBe('rejected');
+    expect(requestedPaths(fetchSpy)).toEqual(['/v2/whoami']);
+  });
+
+  it("passes on what Lytics says about a token it refuses, where it doesn't have whoami yet", async () => {
+    const fetchSpy = mockFetch(notFound, unauthorized);
 
     await expect(fetchTokenIdentity(TOKEN)).rejects.toMatchObject({ status: 401, message: 'Could not validate token' });
-    // whoami, then the account: the second answer is the one that settles it
+    expect(requestedPaths(fetchSpy)).toEqual(['/v2/whoami', '/api/account']);
+  });
+});
+
+describe("fetchTokenIdentity with a token Lytics has no record of, where it doesn't have whoami yet", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('says Lytics turned it down, not that it lacks a permission', async () => {
+    const fetchSpy = mockFetch(notFound, noToken);
+
+    const error = await fetchTokenIdentity(TOKEN).catch((e: unknown) => e);
+    expect(getTokenProblem(error)).toBe('rejected');
+    // Lytics answers this on every route, so asking for the content settings wouldn't change the answer
     expect(requestedPaths(fetchSpy)).toEqual(['/v2/whoami', '/api/account']);
   });
 });
@@ -162,6 +192,7 @@ describe('getTokenProblem', () => {
   it.each([
     [new LyticsApiError(401, 'Could not validate token'), 'rejected'],
     [new LyticsApiError(403, 'Forbidden'), 'no-permission'],
+    [new LyticsApiError(403, 'Not authorized: No token'), 'rejected'],
     [new TokenAccountMismatchError('Other Co'), 'other-account'],
     [new TokenAccountUnverifiableError(), 'unverifiable'],
     [new LyticsApiError(500, 'oops'), 'failed'],
