@@ -8,7 +8,7 @@ import { appTheme } from '@root/src/theme';
 
 /**
  * Renders with the app theme and a fresh React Query client, so no answer is shared between tests.
- * The providers are a wrapper, so `rerender` keeps them.
+ * The providers are a wrapper, so `rerender` keeps them. Returns the client too, to set up cached data.
  */
 export const renderWithQueryClient = (ui: React.ReactElement) => {
   const queryClient = new QueryClient();
@@ -17,5 +17,5 @@ export const renderWithQueryClient = (ui: React.ReactElement) => {
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </ThemeProvider>
   );
-  return render(ui, { wrapper: Providers });
+  return { ...render(ui, { wrapper: Providers }), queryClient };
 };
