@@ -8,10 +8,18 @@ import {
   TokenAccountMismatchError,
   TokenProblem,
 } from '@root/src/pages/sidepanel/api/lyticsAccountApi';
-import { AnalyzeProblem, getAnalyzeProblem } from '@root/src/pages/sidepanel/api/lyticsContentApi';
+import { ContentEditProblem, getContentEditProblem } from '@root/src/pages/sidepanel/api/lyticsContentApi';
 import { contentDocumentQueryKey } from '@root/src/pages/sidepanel/hooks/query-hooks/useContentDocument';
-import { useAnalyzePage, useConnectLyticsToken, useLyticsToken } from '@root/src/pages/sidepanel/hooks/useLyticsToken';
+import {
+  AnalyzeResult,
+  getSaveState,
+  useAnalyzePage,
+  useDocumentEdits,
+} from '@root/src/pages/sidepanel/hooks/useDocumentEdits';
+import { useConnectLyticsToken, useLyticsToken } from '@root/src/pages/sidepanel/hooks/useLyticsToken';
+import SaveStatus from '@root/src/pages/sidepanel/sections/content/SaveStatus';
 import { fillTemplate, formatDocumentDate } from '@root/src/pages/sidepanel/utils/contentFormat';
+import { DocumentChanges, getDocumentChanges, hasDocumentChanges } from '@root/src/pages/sidepanel/utils/documentEdits';
 import { LYTICS_APP_URL } from '@root/src/shared/lyticsUrls';
 import { lyticsTokenStore, LyticsTokenConnection } from '@root/src/shared/storages/tokenStorage';
 import { appColors } from '@root/src/theme/palette';
@@ -41,7 +49,7 @@ const TOKEN_PROBLEM_TEXT: Record<TokenProblem, keyof AnalyzePageText['tokenProbl
   failed: 'failed',
 };
 
-const ANALYZE_PROBLEM_TEXT: Record<AnalyzeProblem, keyof AnalyzePageText['analyzeProblems']> = {
+const ANALYZE_PROBLEM_TEXT: Record<ContentEditProblem, keyof AnalyzePageText['analyzeProblems']> = {
   'unsupported-url': 'unsupportedUrl',
   'not-enabled': 'notEnabled',
   rejected: 'rejected',
@@ -49,6 +57,11 @@ const ANALYZE_PROBLEM_TEXT: Record<AnalyzeProblem, keyof AnalyzePageText['analyz
   refused: 'refused',
   failed: 'failed',
 };
+
+/** How many topics a line in "What changed" names before saying how many more there are. */
+const LISTED_TOPICS_LIMIT = 5;
+
+const TOPIC_CHANGE_KINDS = ['added', 'dropped', 'stronger', 'weaker'] as const;
 
 const MESSAGE_COLORS: Record<MessageTone, string> = {
   pass: appColors.common.colors.status.pass,
@@ -137,6 +150,28 @@ const StyledLink = styled(Link)(() => ({
   alignSelf: 'flex-start',
 }));
 
+const StyledChanges = styled(Stack)(({ theme }) => ({
+  gap: theme.spacing(0.5),
+}));
+
+const StyledChangesTitle = styled(Typography)(() => ({
+  fontSize: appColors.common.fontSize.small,
+  fontWeight: appColors.common.fontWeight.semiBold,
+  color: appColors.neutral[900],
+}));
+
+const StyledChangeList = styled('ul')(({ theme }) => ({
+  margin: 0,
+  paddingLeft: theme.spacing(2.5),
+  display: 'flex',
+  flexDirection: 'column',
+  gap: theme.spacing(0.25),
+  fontSize: appColors.common.fontSize.small,
+  color: appColors.neutral[600],
+  lineHeight: appColors.common.lineHeight.tight,
+  overflowWrap: 'anywhere',
+}));
+
 const StyledFooter = styled(Stack)(({ theme }) => ({
   flexDirection: 'row',
   flexWrap: 'wrap',
@@ -162,8 +197,27 @@ const tokenProblemText = (error: Error, textContent: AnalyzePageText): string =>
   return textContent.tokenProblems[TOKEN_PROBLEM_TEXT[getTokenProblem(error)]];
 };
 
+const listTopics = (labels: string[], textContent: AnalyzePageText): string =>
+  labels.length <= LISTED_TOPICS_LIMIT
+    ? labels.join(', ')
+    : fillTemplate(textContent.moreTopics, {
+        topics: labels.slice(0, LISTED_TOPICS_LIMIT).join(', '),
+        count: labels.length - LISTED_TOPICS_LIMIT,
+      });
+
+/** "What changed", one line each. */
+export const describeDocumentChanges = (changes: DocumentChanges, textContent: AnalyzePageText): string[] => [
+  ...(changes.isNew ? [textContent.newDocument] : []),
+  ...changes.fields.map(({ field, change, value }) =>
+    fillTemplate(textContent.fieldChanges[field][change], { value: value ?? '' }),
+  ),
+  ...TOPIC_CHANGE_KINDS.filter(kind => changes.topics[kind].length > 0).map(kind =>
+    fillTemplate(textContent.topicChanges[kind], { topics: listTopics(changes.topics[kind], textContent) }),
+  ),
+];
+
 const analyzeProblemText = (error: Error, textContent: AnalyzePageText): string =>
-  fillTemplate(textContent.analyzeProblems[ANALYZE_PROBLEM_TEXT[getAnalyzeProblem(error)]], {
+  fillTemplate(textContent.analyzeProblems[ANALYZE_PROBLEM_TEXT[getContentEditProblem(error)]], {
     message: error.message,
   });
 
@@ -181,6 +235,7 @@ export const AnalyzePage = ({
   const { isLoading, connection } = useLyticsToken(accountId);
   const connect = useConnectLyticsToken(accountId);
   const analyze = useAnalyzePage(accountId, pageUrl);
+  const { edits } = useDocumentEdits(accountId, pageUrl);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [tokenInput, setTokenInput] = useState('');
   const tokenFieldId = useId();
@@ -226,6 +281,44 @@ export const AnalyzePage = ({
     );
   };
 
+  const renderResult = ({ before, after }: AnalyzeResult): JSX.Element => {
+    // Lytics answered without the document: say so, and look for it again by hand
+    if (!after) {
+      return (
+        <>
+          <StyledMessage role="status" tone="pass">
+            {textContent.analyzedMessage}
+          </StyledMessage>
+          <StyledActions>
+            <StyledTextButton size="small" onClick={handleCheckAgain}>
+              {textContent.checkAgainLabel}
+            </StyledTextButton>
+          </StyledActions>
+        </>
+      );
+    }
+    const changes = getDocumentChanges(before, after);
+    // The edits hold only the latest analysis, until Lytics has saved it
+    const isSaving = Boolean(edits.analyzed);
+    return (
+      <>
+        <SaveStatus state={getSaveState(isSaving, edits.since)} />
+        <StyledChanges>
+          <StyledChangesTitle variant="h4">{textContent.changesTitle}</StyledChangesTitle>
+          {hasDocumentChanges(changes) ? (
+            <StyledChangeList aria-label={textContent.changesTitle}>
+              {describeDocumentChanges(changes, textContent).map(line => (
+                <li key={line}>{line}</li>
+              ))}
+            </StyledChangeList>
+          ) : (
+            <StyledText>{textContent.noChanges}</StyledText>
+          )}
+        </StyledChanges>
+      </>
+    );
+  };
+
   const renderConnected = ({ token, accountName, expires }: LyticsTokenConnection): JSX.Element => (
     <>
       <StyledActions>
@@ -240,17 +333,8 @@ export const AnalyzePage = ({
               ? textContent.reanalyzeLabel
               : textContent.analyzeLabel}
         </StyledPrimaryButton>
-        {analyze.isSuccess && (
-          <StyledTextButton size="small" onClick={handleCheckAgain}>
-            {textContent.checkAgainLabel}
-          </StyledTextButton>
-        )}
       </StyledActions>
-      {analyze.isSuccess && (
-        <StyledMessage role="status" tone="pass">
-          {textContent.analyzedMessage}
-        </StyledMessage>
-      )}
+      {analyze.isSuccess && renderResult(analyze.data)}
       {analyze.isError && (
         <StyledMessage role="alert" tone="fail">
           {analyzeProblemText(analyze.error, textContent)}

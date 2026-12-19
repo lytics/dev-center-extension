@@ -32,7 +32,17 @@ export type RecommendationProblem =
 export type DocumentProblem = 'unsupported-url' | 'unknown-account' | 'failed';
 
 /** Why Lytics didn't analyze a page, from the API's answer. */
-export type AnalyzeProblem = 'unsupported-url' | 'not-enabled' | 'rejected' | 'no-permission' | 'refused' | 'failed';
+/** Why Lytics didn't make a change to a page's document: analyzing it, or editing its topics. */
+export type ContentEditProblem =
+  | 'unsupported-url'
+  | 'not-enabled'
+  | 'rejected'
+  | 'no-permission'
+  | 'refused'
+  | 'failed';
+
+/** The relevance a topic added by hand gets: the strongest there is. */
+export const ADDED_TOPIC_RELEVANCE = 1;
 
 const asBoolean = (value: unknown): boolean => value === true || value === 'true';
 
@@ -181,42 +191,108 @@ export const fetchContentRecommendations = async (
   return items.map(parseContentRecommendation).filter((item): item is ContentRecommendation => item !== undefined);
 };
 
+const requireLookupUrl = (pageUrl: string): string => {
+  const lookupUrl = toDocumentLookupUrl(pageUrl);
+  if (!lookupUrl) {
+    throw new LyticsApiError(400, 'Could not parse URL', 'BADREQ-001');
+  }
+  return lookupUrl;
+};
+
+/** Sends a change to Lytics with the token, and returns the answer's body. */
+const sendContentEdit = async (
+  token: string,
+  method: 'POST' | 'DELETE',
+  path: string,
+  signal?: AbortSignal,
+): Promise<unknown> => {
+  // No body: the classify endpoint reads a body as text to analyze, and the topic endpoints read none.
+  const response = await fetch(`${LYTICS_API_URL}${path}`, {
+    method,
+    headers: tokenHeaders(token),
+    credentials: 'omit',
+    signal,
+  });
+  const body = response.status === 204 ? undefined : await readJson(response);
+  if (!response.ok) {
+    throw new LyticsApiError(response.status, readV1Message(body) ?? response.statusText);
+  }
+  return body;
+};
+
 /**
  * Has Lytics fetch and analyze a page now and save it as a document, like "Analyze URL" in the Content Index.
  * Lytics acts on the token's own account. The token needs permission to update content documents, which the
- * Content Manager role has. Lytics saves the document in the background, so it can take a moment to show up.
+ * Content Manager role has.
+ *
+ * Lytics analyzes the page before it answers, and answers with the document it made: that's returned here
+ * (undefined if the answer isn't one). Saving it to the Content Index happens afterward, in the background.
  */
 export const analyzeContentPage = async (
   token: string,
   pageUrl: string,
   { signal }: RequestOptions = {},
-): Promise<void> => {
-  const lookupUrl = toDocumentLookupUrl(pageUrl);
-  if (!lookupUrl) {
-    throw new LyticsApiError(400, 'Could not parse URL', 'BADREQ-001');
-  }
-
-  // No body: the endpoint reads a body as text to analyze, and it won't take text and a URL together.
-  const response = await fetch(`${LYTICS_API_URL}/api/content/doc/classify?url=${encodeURIComponent(lookupUrl)}`, {
-    method: 'POST',
-    headers: tokenHeaders(token),
-    credentials: 'omit',
+): Promise<ContentDocument | undefined> => {
+  const lookupUrl = requireLookupUrl(pageUrl);
+  const body = await sendContentEdit(
+    token,
+    'POST',
+    `/api/content/doc/classify?url=${encodeURIComponent(lookupUrl)}`,
     signal,
-  });
-
-  if (!response.ok) {
-    const body = await readJson(response);
-    throw new LyticsApiError(response.status, readV1Message(body) ?? response.statusText);
-  }
+  );
+  return parseContentDocument(isRecord(body) ? body.data : undefined);
 };
 
-export const getAnalyzeProblem = (error: unknown): AnalyzeProblem => {
+/**
+ * A topic label the way Lytics stores it. Lytics title-cases each word of a topic set by hand ("trail running"
+ * is kept as "Trail Running") and leaves the rest of the word alone, so sending the label already in that form
+ * means the saved document shows the label that was sent.
+ */
+export const toTopicLabel = (label: string): string =>
+  label
+    .trim()
+    .replace(/\s+/g, ' ')
+    .replace(/(^|[^\p{L}\p{N}'’])(\p{L})/gu, (_, before: string, letter: string) => before + letter.toUpperCase());
+
+// Lytics finds the document by the `url` parameter; with `hashedurl` as the field, it saves the change by URL.
+const topicPath = (lookupUrl: string, label: string, query = ''): string =>
+  `/api/content/doc/hashedurl/url/topic/${encodeURIComponent(label)}?url=${encodeURIComponent(lookupUrl)}${query}`;
+
+/**
+ * Gives a page's document a topic by hand, or sets the relevance of one it has. The document must be in the
+ * Content Index. Lytics answers at once, and saves the change to the index in the background. The token needs
+ * the same permission as analyzing a page.
+ */
+export const setDocumentTopic = async (
+  token: string,
+  pageUrl: string,
+  label: string,
+  relevance: number,
+  { signal }: RequestOptions = {},
+): Promise<void> => {
+  const lookupUrl = requireLookupUrl(pageUrl);
+  await sendContentEdit(token, 'POST', topicPath(lookupUrl, label, `&relevance=${relevance}`), signal);
+};
+
+/** Takes a topic off a page's document. Lytics refuses a topic the saved document doesn't have. */
+export const removeDocumentTopic = async (
+  token: string,
+  pageUrl: string,
+  label: string,
+  { signal }: RequestOptions = {},
+): Promise<void> => {
+  const lookupUrl = requireLookupUrl(pageUrl);
+  await sendContentEdit(token, 'DELETE', topicPath(lookupUrl, label), signal);
+};
+
+export const getContentEditProblem = (error: unknown): ContentEditProblem => {
   if (!(error instanceof LyticsApiError)) return 'failed';
   if (error.code === 'BADREQ-001') return 'unsupported-url';
   if (error.status === 401) return /not enabled/i.test(error.message) ? 'not-enabled' : 'rejected';
   if (isUnknownToken(error)) return 'rejected';
   if (error.status === 403) return 'no-permission';
-  // Lytics explains these in words: an account setting (allowlists, blocklists, dates) that rules the page out
+  // Lytics explains these in words: an account setting (allowlists, blocklists, dates) that rules the page out,
+  // or a document or topic it can't find
   if (error.status === 400) return 'refused';
   return 'failed';
 };

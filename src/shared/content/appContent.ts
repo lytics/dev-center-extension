@@ -193,6 +193,21 @@ export const appContent = {
     analyzingLabel: 'Analyzing…',
     analyzedMessage: 'Lytics analyzed this page. It can take a minute for the changes to show here.',
     checkAgainLabel: 'Check again',
+    changesTitle: 'What changed',
+    newDocument: 'New to the Content Index.',
+    noChanges: 'Nothing changed since Lytics last analyzed it.',
+    fieldChanges: {
+      title: { added: 'Title found: {value}', changed: 'New title: {value}', removed: 'No title anymore' },
+      summary: { added: 'Description found', changed: 'Description changed', removed: 'No description anymore' },
+      primaryImage: { added: 'Image found', changed: 'Image changed', removed: 'No image anymore' },
+    },
+    topicChanges: {
+      added: 'New topics: {topics}',
+      dropped: 'Dropped topics: {topics}',
+      stronger: 'Stronger: {topics}',
+      weaker: 'Weaker: {topics}',
+    },
+    moreTopics: '{topics} and {count} more',
     connectPrompt: 'This needs a Lytics API token for this account.',
     connectLabel: 'Connect a token',
     tokenFieldLabel: 'Lytics API token',
@@ -275,13 +290,36 @@ export const appContent = {
     },
   },
 
-  // Topics on the Content page (shown with the Interests component)
+  // Topics on the Content page (DocumentTopics component)
   documentTopics: {
     title: "What it's about",
     emptyMessage: "Lytics hasn't found topics for this page yet.",
     learnMoreText: 'Learn more',
     learnMoreUrl: 'https://www.contentstack.com/docs/lytics/topics-and-supertopics',
     learnMoreAriaLabel: 'Learn more about topics',
+    topicsLabel: 'Topics',
+    editHint: 'To add or remove topics, connect an API token in Analyze this page.',
+    waitForAnalysis: 'You can edit topics once Lytics has saved the new analysis.',
+    removeLabel: 'Remove {topic}',
+    addFieldLabel: 'Add a topic',
+    addLabel: 'Add',
+    addingLabel: 'Adding…',
+    problems: {
+      unsupportedUrl: "Lytics can't edit this page's address.",
+      notEnabled: "Content isn't turned on for this account.",
+      rejected:
+        "Lytics didn't accept the token. It may have expired or been revoked: disconnect it and connect a new one.",
+      noPermission: "This token can't change content. Use one with the Content Manager role.",
+      refused: "Lytics didn't change the topics: {message}",
+      failed: "Couldn't change the topics. Try again.",
+    },
+  },
+
+  // Whether Lytics has saved a change made from the Content page yet
+  documentSaveStatus: {
+    saving: 'Saving to the Content Index…',
+    saved: 'Saved to the Content Index.',
+    slow: "Lytics hasn't finished saving this to the Content Index. It can take a few minutes.",
   },
 
   // Collections on the Content page (shown with the AudienceMembership component)

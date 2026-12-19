@@ -13,7 +13,10 @@ import {
   shouldRetryLyticsRequest,
   toDocumentLookupUrl,
   analyzeContentPage,
-  getAnalyzeProblem,
+  getContentEditProblem,
+  removeDocumentTopic,
+  setDocumentTopic,
+  toTopicLabel,
 } from './lyticsContentApi';
 
 const documentEntity = {
@@ -238,6 +241,22 @@ describe('analyzeContentPage', () => {
     expect(init?.body).toBeUndefined();
   });
 
+  it('returns the document Lytics made, which it answers with before saving it', async () => {
+    mockFetch(jsonResponse(200, { status: 200, message: 'success', data: documentEntity }));
+
+    await expect(analyzeContentPage('token-abc', 'https://shop.example.com/products/widget')).resolves.toMatchObject({
+      url: 'shop.example.com/products/widget',
+      title: 'Blue widget',
+      summary: 'A blue widget for every occasion.',
+    });
+  });
+
+  it("returns nothing when Lytics' answer isn't a document", async () => {
+    mockFetch(jsonResponse(200, { status: 200, message: 'success', data: {} }));
+
+    await expect(analyzeContentPage('token-abc', 'https://shop.example.com/cart')).resolves.toBeUndefined();
+  });
+
   it("doesn't ask about pages Lytics can't look up", async () => {
     const fetchSpy = mockFetch(jsonResponse(200, {}));
 
@@ -258,7 +277,75 @@ describe('analyzeContentPage', () => {
   });
 });
 
-describe('getAnalyzeProblem', () => {
+describe('toTopicLabel', () => {
+  it.each([
+    ['trail running', 'Trail Running'],
+    ['  trail   running ', 'Trail Running'],
+    ['iPhone', 'IPhone'],
+    ['study/results', 'Study/Results'],
+    ["women's health", "Women's Health"],
+    ['NASA', 'NASA'],
+    ['3d printing', '3d Printing'],
+    ['élan vital', 'Élan Vital'],
+    ['   ', ''],
+  ])('stores %j as %j, like Lytics', (input, label) => {
+    expect(toTopicLabel(input)).toBe(label);
+  });
+});
+
+describe('setDocumentTopic and removeDocumentTopic', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const PAGE = 'https://shop.example.com/cart?email=a%40b.com#top';
+  const TOPIC_URL = 'https://api.lytics.io/api/content/doc/hashedurl/url/topic';
+  const PAGE_PARAM = 'url=https%3A%2F%2Fshop.example.com%2Fcart';
+
+  it("sets a topic's relevance on the page's document, with the token only in the Authorization header", async () => {
+    const fetchSpy = mockFetch(jsonResponse(200, { status: 200, message: 'success', data: {} }));
+
+    await setDocumentTopic('token-abc', PAGE, 'Study/Results', 1);
+
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe(`${TOPIC_URL}/Study%2FResults?${PAGE_PARAM}&relevance=1`);
+    expect(String(url)).not.toContain('token-abc');
+    expect(init).toEqual(
+      expect.objectContaining({ method: 'POST', headers: { Authorization: 'token-abc' }, credentials: 'omit' }),
+    );
+    expect(init?.body).toBeUndefined();
+  });
+
+  it('takes a topic off, which Lytics answers with no content', async () => {
+    const fetchSpy = mockFetch({ ok: true, status: 204, statusText: '', json: async () => undefined } as Response);
+
+    await expect(removeDocumentTopic('token-abc', PAGE, 'Trail Running')).resolves.toBeUndefined();
+
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe(`${TOPIC_URL}/Trail%20Running?${PAGE_PARAM}`);
+    expect(init).toEqual(expect.objectContaining({ method: 'DELETE', headers: { Authorization: 'token-abc' } }));
+  });
+
+  it('passes on why Lytics refused', async () => {
+    const message = 'Cannot remove non-existent topics from document';
+    mockFetch(jsonResponse(400, { status: 400, message }));
+
+    const error = await removeDocumentTopic('token-abc', PAGE, 'Gadgets').catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 400, message });
+    expect(getContentEditProblem(error)).toBe('refused');
+  });
+
+  it("doesn't ask about pages Lytics can't look up", async () => {
+    const fetchSpy = mockFetch(jsonResponse(200, {}));
+
+    await expect(setDocumentTopic('token-abc', 'http://localhost:3000/', 'Gadgets', 1)).rejects.toMatchObject({
+      code: 'BADREQ-001',
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('getContentEditProblem', () => {
   it.each([
     [new LyticsApiError(400, 'Could not parse URL', 'BADREQ-001'), 'unsupported-url'],
     [new LyticsApiError(401, 'Content not enabled for account'), 'not-enabled'],
@@ -269,6 +356,6 @@ describe('getAnalyzeProblem', () => {
     [new LyticsApiError(500, 'oops'), 'failed'],
     [new TypeError('Failed to fetch'), 'failed'],
   ])('maps %s to %s', (error, problem) => {
-    expect(getAnalyzeProblem(error)).toBe(problem);
+    expect(getContentEditProblem(error)).toBe(problem);
   });
 });

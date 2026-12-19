@@ -7,46 +7,14 @@ import { fireEvent, screen, within } from '@testing-library/react';
 
 import { jsonResponse, mockFetch } from '@root/test-utils/mockFetch';
 import { renderWithQueryClient } from '@root/test-utils/renderWithQueryClient';
-import { LyticsTokenConnections } from '@root/src/shared/storages/tokenStorage';
+import { memoryTokenStore, resetMemoryTokenStore } from '@root/test-utils/memoryTokenStore';
 
 import { AnalyzePage, LYTICS_TOKENS_URL } from './AnalyzePage';
 
-// An in-memory stand-in for the session-storage token store
-const tokens = vi.hoisted(() => {
-  let connections: LyticsTokenConnections | null = {};
-  let listeners: Array<() => void> = [];
-  const emit = () => listeners.forEach(listener => listener());
-  return {
-    reset: (value: LyticsTokenConnections) => {
-      connections = value;
-      listeners = [];
-    },
-    store: {
-      get: async () => connections ?? {},
-      set: async () => undefined,
-      getSnapshot: () => connections,
-      subscribe: (listener: () => void) => {
-        listeners = [...listeners, listener];
-        return () => {
-          listeners = listeners.filter(l => l !== listener);
-        };
-      },
-      connect: vi.fn(async (accountId: string, connection: LyticsTokenConnections[string]) => {
-        connections = { ...(connections ?? {}), [accountId]: connection };
-        emit();
-      }),
-      disconnect: vi.fn(async (accountId: string) => {
-        connections = Object.fromEntries(Object.entries(connections ?? {}).filter(([id]) => id !== accountId));
-        emit();
-      }),
-    },
-  };
+vi.mock('@root/src/shared/storages/tokenStorage', async () => {
+  const { memoryTokenStore } = await import('@root/test-utils/memoryTokenStore');
+  return { lyticsTokenStore: memoryTokenStore, default: memoryTokenStore };
 });
-
-vi.mock('@root/src/shared/storages/tokenStorage', () => ({
-  lyticsTokenStore: tokens.store,
-  default: tokens.store,
-}));
 
 const PAGE_URL = 'https://shop.example.com/cart?utm_source=mail';
 const connected = { acct: { token: 'token-abc', accountName: 'Acme', connectedAt: 1 } };
@@ -62,9 +30,7 @@ const connectWith = (token: string) => {
 
 describe('AnalyzePage', () => {
   beforeEach(() => {
-    tokens.reset({});
-    tokens.store.connect.mockClear();
-    tokens.store.disconnect.mockClear();
+    resetMemoryTokenStore();
   });
 
   afterEach(() => {
@@ -92,7 +58,7 @@ describe('AnalyzePage', () => {
 
       expect(await screen.findByText('Using a token for Acme.')).toBeInTheDocument();
       expect(screen.getByText('It expires Mar 1, 2099.')).toBeInTheDocument();
-      expect(tokens.store.connect).toHaveBeenCalledWith(
+      expect(memoryTokenStore.connect).toHaveBeenCalledWith(
         'acct',
         expect.objectContaining({ token: 'token-abc', accountName: 'Acme', expires: '2099-03-01T12:00:00Z' }),
       );
@@ -114,7 +80,7 @@ describe('AnalyzePage', () => {
       connectWith('token-abc');
 
       expect(await screen.findByText('Using a token for this account.')).toBeInTheDocument();
-      expect(tokens.store.connect).toHaveBeenCalledWith(
+      expect(memoryTokenStore.connect).toHaveBeenCalledWith(
         'acct',
         expect.objectContaining({ token: 'token-abc', accountName: undefined }),
       );
@@ -133,7 +99,7 @@ describe('AnalyzePage', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         "Lytics didn't say which account this token is for, so the extension won't use it.",
       );
-      expect(tokens.store.connect).not.toHaveBeenCalled();
+      expect(memoryTokenStore.connect).not.toHaveBeenCalled();
     });
 
     it("won't keep a token for another account", async () => {
@@ -145,7 +111,7 @@ describe('AnalyzePage', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         "This token is for Other Co, not this page's account.",
       );
-      expect(tokens.store.connect).not.toHaveBeenCalled();
+      expect(memoryTokenStore.connect).not.toHaveBeenCalled();
     });
 
     it("says when Lytics doesn't accept the token", async () => {
@@ -155,7 +121,7 @@ describe('AnalyzePage', () => {
       connectWith('token-abc');
 
       expect(await screen.findByRole('alert')).toHaveTextContent("Lytics didn't accept this token.");
-      expect(tokens.store.connect).not.toHaveBeenCalled();
+      expect(memoryTokenStore.connect).not.toHaveBeenCalled();
     });
 
     it("can't connect without a token", () => {
@@ -170,7 +136,7 @@ describe('AnalyzePage', () => {
 
   describe('with a token', () => {
     beforeEach(() => {
-      tokens.reset(connected);
+      resetMemoryTokenStore(connected);
     });
 
     it('has Lytics analyze the page, and says it can take a minute to show', async () => {
@@ -207,7 +173,7 @@ describe('AnalyzePage', () => {
     });
 
     it('says when the token has expired', () => {
-      tokens.reset({ acct: { ...connected.acct, expires: '2020-01-15T12:00:00Z' } });
+      resetMemoryTokenStore({ acct: { ...connected.acct, expires: '2020-01-15T12:00:00Z' } });
       renderCard();
 
       expect(screen.getByRole('alert')).toHaveTextContent(
@@ -222,7 +188,7 @@ describe('AnalyzePage', () => {
       expect(card).toHaveTextContent('Using a token for Acme.');
       fireEvent.click(within(card).getByRole('button', { name: 'Disconnect' }));
 
-      expect(tokens.store.disconnect).toHaveBeenCalledWith('acct');
+      expect(memoryTokenStore.disconnect).toHaveBeenCalledWith('acct');
       expect(await screen.findByRole('button', { name: 'Connect a token' })).toBeInTheDocument();
     });
   });
