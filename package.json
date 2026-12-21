@@ -55,7 +55,7 @@
     "@testing-library/user-event": "^14.6.1",
     "@types/chrome": "0.0.251",
     "@types/jest": "^29.5.11",
-    "@types/node": "22.20.8",
+    "@types/node": "24.19.5",
     "@types/react": "18.2.37",
     "@types/react-dom": "18.2.14",
     "@types/ws": "8.5.8",
@@ -106,7 +106,7 @@
   },
   "packageManager": "yarn@1.22.19",
   "volta": {
-    "node": "22.24.0",
+    "node": "24.24.0",
     "yarn": "1.22.19"
   }
 }

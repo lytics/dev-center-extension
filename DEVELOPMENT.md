@@ -176,7 +176,7 @@ export const Component = ({
 This project uses [Volta](https://volta.sh/) to pin Node.js and Yarn versions, ensuring consistent development environments across the team and CI/CD pipelines.
 
 **Pinned Versions:**
-- Node.js: `22.24.0`
+- Node.js: `24.24.0`
 - Yarn: `1.22.19`
 
 **Installing Volta:**
@@ -191,9 +191,9 @@ curl https://get.volta.sh | bash
 - Eliminates "works on my machine" issues
 
 **Without Volta:**
-If you prefer not to use Volta, ensure you have Node.js 22.24.0 and Yarn 1.22.19 installed manually. You can check with:
+If you prefer not to use Volta, ensure you have Node.js 24.24.0 and Yarn 1.22.19 installed manually. You can check with:
 ```bash
-node --version  # Should output: v20.19.0
+node --version  # Should output: v24.24.0
 yarn --version  # Should output: 1.22.19
 ```
 
