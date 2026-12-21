@@ -9,10 +9,10 @@ Chrome extension (Lytics Developer Tools) transitioning from v1→v2. React 18, 
 ## Setup Commands
 
 ### Prerequisites
-- **Volta** (recommended): Automatically manages Node.js 20.19.0 and Yarn 1.22.19
+- **Volta** (recommended): Automatically manages Node.js 22.24.0 and Yarn 1.22.19
   - Install: `curl https://get.volta.sh | bash`
   - Volta auto-switches versions when entering project directory
-- **Manual**: Ensure Node.js 20.19.0 and Yarn 1.22.19 are installed
+- **Manual**: Ensure Node.js 22.24.0 and Yarn 1.22.19 are installed
 
 ### Common Commands
 - Install deps: `yarn install`
