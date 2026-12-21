@@ -1,4 +1,4 @@
-import { LOCAL_RELOAD_SOCKET_ORIGIN, LOCAL_RELOAD_SOCKET_URL } from './constant';
+import { LOCAL_RELOAD_SOCKET_URL } from './constant';
 import MessageInterpreter from './interpreter';
 
 let needToUpdate = false;
@@ -19,7 +19,8 @@ export default function initReloadClient({
   }
 
   function onMessage(event: MessageEvent) {
-    if (event.origin !== LOCAL_RELOAD_SOCKET_ORIGIN) return;
+    // The socket URL has no path, so its origin is the same string.
+    if (event.origin !== 'ws://localhost:8081') return;
     const message = MessageInterpreter.receive(String(event.data));
 
     switch (message.type) {
