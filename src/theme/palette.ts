@@ -72,7 +72,7 @@ const appColors = {
       },
       // Check results (content health), on white. Each passes WCAG AA (4.5:1) against it.
       status: {
-        pass: '#15803D',
+        ok: '#15803D',
         warn: '#B45309',
         fail: '#B91C1C',
       },

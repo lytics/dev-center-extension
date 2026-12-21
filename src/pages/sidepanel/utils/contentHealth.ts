@@ -12,7 +12,7 @@ const HTTP_GONE = 410;
 
 /** `waiting`: Lytics hasn't read the page yet. `unreadable`: it stopped trying. */
 export type ReadState = 'read' | 'waiting' | 'unreadable';
-export type HealthStatus = 'pass' | 'warn' | 'fail';
+export type HealthStatus = 'ok' | 'warn' | 'fail';
 export type HealthCheckId = 'fetched' | 'enriched' | 'image' | 'topics' | 'collections' | 'description';
 
 export interface HealthCheck {
@@ -56,7 +56,7 @@ export const getHealthChecks = (
       : document.httpStatus === 200
         ? {
             id: 'fetched',
-            status: 'pass',
+            status: 'ok',
             label: text.fetched,
             detail: fillTemplate(text.fetchedDetail, { status: 200 }),
           }
@@ -75,17 +75,17 @@ export const getHealthChecks = (
     sources.length > 0
       ? {
           id: 'enriched',
-          status: 'pass',
+          status: 'ok',
           label: text.enriched,
           detail: fillTemplate(text.enrichedDetail, { sources: sources.join(', ') }),
         }
       : { id: 'enriched', status: 'warn', label: text.notEnriched },
     document.primaryImage
-      ? { id: 'image', status: 'pass', label: text.imageFound }
+      ? { id: 'image', status: 'ok', label: text.imageFound }
       : { id: 'image', status: 'warn', label: text.noImage },
     {
       id: 'topics',
-      status: topicCount >= MIN_TOPICS ? 'pass' : 'warn',
+      status: topicCount >= MIN_TOPICS ? 'ok' : 'warn',
       label:
         topicCount === 0
           ? text.noTopics
@@ -95,7 +95,7 @@ export const getHealthChecks = (
     collectionCount > 0
       ? {
           id: 'collections',
-          status: 'pass',
+          status: 'ok',
           label: fillTemplate(collectionCount === 1 ? text.inOneCollection : text.inCollections, {
             count: collectionCount,
           }),
@@ -104,7 +104,7 @@ export const getHealthChecks = (
     summaryLength >= MIN_DESCRIPTION_LENGTH
       ? {
           id: 'description',
-          status: 'pass',
+          status: 'ok',
           label: text.description,
           detail: fillTemplate(text.descriptionDetail, { length: summaryLength }),
         }
@@ -128,7 +128,7 @@ export const summarizeHealth = (
     return { headline: textContent.unreadableHeadline, detail: textContent.unreadableDetail };
   }
 
-  const problems = checks.filter(check => check.status !== 'pass');
+  const problems = checks.filter(check => check.status !== 'ok');
   const passed = checks.length - problems.length;
 
   if (problems.length === 0) {

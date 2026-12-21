@@ -36,7 +36,7 @@ global.chrome = {
 
 // Mock window.location
 Object.defineProperty(window, 'location', {
-  value: { hostname: 'example.com' },
+  value: { hostname: 'example.com', origin: 'https://example.com' },
   writable: true,
 });
 

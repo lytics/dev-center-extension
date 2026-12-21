@@ -38,12 +38,12 @@ describe('getReadState', () => {
 describe('getHealthChecks', () => {
   it('passes every check for a complete document', () => {
     expect(statusOf(healthyDocument)).toEqual({
-      fetched: 'pass',
-      enriched: 'pass',
-      image: 'pass',
-      topics: 'pass',
-      collections: 'pass',
-      description: 'pass',
+      fetched: 'ok',
+      enriched: 'ok',
+      image: 'ok',
+      topics: 'ok',
+      collections: 'ok',
+      description: 'ok',
     });
     expect(getHealthChecks(healthyDocument).find(check => check.id === 'enriched')?.detail).toBe('By meta, llm');
   });

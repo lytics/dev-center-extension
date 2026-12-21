@@ -1,4 +1,4 @@
-import { LOCAL_RELOAD_SOCKET_URL } from './constant';
+import { LOCAL_RELOAD_SOCKET_ORIGIN, LOCAL_RELOAD_SOCKET_URL } from './constant';
 import MessageInterpreter from './interpreter';
 
 let needToUpdate = false;
@@ -18,7 +18,8 @@ export default function initReloadClient({
     socket.send(MessageInterpreter.send({ type: 'done_update' }));
   }
 
-  socket.addEventListener('message', event => {
+  function onMessage(event: MessageEvent) {
+    if (event.origin !== LOCAL_RELOAD_SOCKET_ORIGIN) return;
     const message = MessageInterpreter.receive(String(event.data));
 
     switch (message.type) {
@@ -41,7 +42,9 @@ export default function initReloadClient({
         return;
       }
     }
-  });
+  }
+
+  socket.addEventListener('message', onMessage);
 
   socket.onclose = () => {
     console.log(

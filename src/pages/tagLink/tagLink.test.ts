@@ -74,16 +74,29 @@ describe('tagLink', () => {
     await loadTagLink();
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
 
+    const fromPage = { source: window, origin: window.location.origin };
+
     window.dispatchEvent(
-      new MessageEvent('message', { data: { action: 'getJstagStatus', requestId: 'req-1' }, source: window }),
+      new MessageEvent('message', { data: { action: 'getJstagStatus', requestId: 'req-1' }, ...fromPage }),
     );
-    expect(postMessage).toHaveBeenCalledWith({ action: 'jstagStatus', requestId: 'req-1', available: true }, '*');
+    expect(postMessage).toHaveBeenCalledWith({ action: 'jstagStatus', requestId: 'req-1', available: true }, '/');
 
     testWindow.jstag = { config: {} };
     window.dispatchEvent(
-      new MessageEvent('message', { data: { action: 'getJstagStatus', requestId: 'req-2' }, source: window }),
+      new MessageEvent('message', { data: { action: 'getJstagStatus', requestId: 'req-2' }, ...fromPage }),
     );
-    expect(postMessage).toHaveBeenCalledWith({ action: 'jstagStatus', requestId: 'req-2', available: false }, '*');
+    expect(postMessage).toHaveBeenCalledWith({ action: 'jstagStatus', requestId: 'req-2', available: false }, '/');
+  });
+
+  test('ignores requests from another origin or another window', async () => {
+    testWindow.jstag = { config: {}, isLoaded: true, call: vi.fn(), getid: vi.fn() };
+    await loadTagLink();
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+    const data = { action: 'getJstagStatus', requestId: 'req-1' };
+
+    window.dispatchEvent(new MessageEvent('message', { data, source: window, origin: 'https://evil.example' }));
+    window.dispatchEvent(new MessageEvent('message', { data, source: null, origin: window.location.origin }));
+    expect(postMessage).not.toHaveBeenCalled();
   });
 
   test('falls back to entityReady for tags without an isLoaded flag', async () => {
