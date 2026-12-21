@@ -47,7 +47,7 @@
   },
   "devDependencies": {
     "@commitlint/cli": "18.2.0",
-    "@commitlint/config-conventional": "18.1.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@crxjs/vite-plugin": "^3.0.0",
     "@rollup/plugin-typescript": "11.1.5",
     "@testing-library/jest-dom": "^6.8.0",
