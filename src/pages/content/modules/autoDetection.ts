@@ -37,13 +37,14 @@ export const isJstagAvailable = (timeoutMs: number = JSTAG_STATUS_TIMEOUT_MS): P
     };
 
     function handleMessage(event: MessageEvent) {
-      if (event.source !== window || !isJstagStatusResponse(event.data, requestId)) return;
+      if (event.source !== window || event.origin !== window.origin) return;
+      if (!isJstagStatusResponse(event.data, requestId)) return;
       finish(event.data.available);
     }
 
     window.addEventListener('message', handleMessage);
     const timeoutId = setTimeout(() => finish(false), timeoutMs);
-    window.postMessage({ action: JSTAG_STATUS_REQUEST, requestId }, '*');
+    window.postMessage({ action: JSTAG_STATUS_REQUEST, requestId }, '/');
   });
 };
 

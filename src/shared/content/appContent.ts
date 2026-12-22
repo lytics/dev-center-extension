@@ -197,7 +197,7 @@ export const appContent = {
     unreadableDetail: "It stopped trying after the page failed to load, so the page's topics and image won't update.",
     checksLabel: 'Content checks',
     statusLabels: {
-      pass: 'Passing',
+      ok: 'Passing',
       warn: 'Needs attention',
       fail: 'Failing',
     },

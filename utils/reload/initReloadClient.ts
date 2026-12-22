@@ -18,7 +18,9 @@ export default function initReloadClient({
     socket.send(MessageInterpreter.send({ type: 'done_update' }));
   }
 
-  socket.addEventListener('message', event => {
+  function onMessage(event: MessageEvent) {
+    // The socket URL has no path, so its origin is the same string.
+    if (event.origin !== 'ws://localhost:8081') return;
     const message = MessageInterpreter.receive(String(event.data));
 
     switch (message.type) {
@@ -41,7 +43,9 @@ export default function initReloadClient({
         return;
       }
     }
-  });
+  }
+
+  socket.addEventListener('message', onMessage);
 
   socket.onclose = () => {
     console.log(

@@ -24,11 +24,11 @@ export const setupChromeMessageListener = () => {
         }
 
         if (message.action == 'getConfig') {
-          window.postMessage({ action: 'getConfig' }, '*');
+          window.postMessage({ action: 'getConfig' }, '/');
         }
 
         if (message.action == 'getEntity') {
-          window.postMessage({ action: 'getEntity' }, '*');
+          window.postMessage({ action: 'getEntity' }, '/');
         }
 
         if (message.action === 'startAutoDetection') {
@@ -86,7 +86,7 @@ export const setupChromeMessageListener = () => {
 
       document.addEventListener('config', configHandler as EventListener);
 
-      window.postMessage({ action: 'getConfig' }, '*');
+      window.postMessage({ action: 'getConfig' }, '/');
     });
   });
 };

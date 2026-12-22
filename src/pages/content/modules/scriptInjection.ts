@@ -33,7 +33,7 @@ export const setupRetryHandler = (
   scriptInjectedRef?: MutableRefObject<boolean>,
 ) => {
   const handleMessage = event => {
-    if (event.data && event.data.type === 'retry') {
+    if (event.source === window && event.data && event.data.type === 'retry') {
       retriesRef.current++;
       EmitLog({ name: 'retry', payload: { retries: retriesRef.current } });
       injectScript(scriptInjectedRef);

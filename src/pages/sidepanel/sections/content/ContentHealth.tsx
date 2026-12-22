@@ -18,13 +18,13 @@ interface ContentHealthProps {
 }
 
 const STATUS_COLORS: Record<HealthStatus, string> = {
-  pass: appColors.common.colors.status.pass,
+  ok: appColors.common.colors.status.ok,
   warn: appColors.common.colors.status.warn,
   fail: appColors.common.colors.status.fail,
 };
 
 const STATUS_ICONS: Record<HealthStatus, typeof CheckCircleOutline> = {
-  pass: CheckCircleOutline,
+  ok: CheckCircleOutline,
   warn: ErrorOutline,
   fail: CancelOutlined,
 };

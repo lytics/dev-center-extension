@@ -11,8 +11,8 @@ interface PageWindow {
 
 /**
  * Simulates the injected tagLink script answering the content script's jstag status requests,
- * based on the current window.jstag. jsdom's postMessage never sets event.source, so the
- * response is dispatched directly (and synchronously) instead.
+ * based on the current window.jstag. jsdom's postMessage never sets event.source or event.origin,
+ * so the response is dispatched directly (and synchronously) instead.
  */
 export const mockTagLinkResponder = () =>
   vi.spyOn(window, 'postMessage').mockImplementation((message: unknown) => {
@@ -24,6 +24,7 @@ export const mockTagLinkResponder = () =>
       new MessageEvent('message', {
         data: { action: 'jstagStatus', requestId: request.requestId, available: typeof jstag?.call === 'function' },
         source: window,
+        origin: window.origin,
       }),
     );
   });

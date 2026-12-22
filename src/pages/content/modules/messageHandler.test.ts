@@ -95,7 +95,7 @@ describe('Message Handler Module', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(window.postMessage).toHaveBeenCalledWith({ action: 'getConfig' }, '*');
+      expect(window.postMessage).toHaveBeenCalledWith({ action: 'getConfig' }, '/');
       expect(sendResponse).toHaveBeenCalledWith({ success: true });
     });
 
@@ -109,7 +109,7 @@ describe('Message Handler Module', () => {
 
       await new Promise(resolve => setTimeout(resolve, 0));
 
-      expect(window.postMessage).toHaveBeenCalledWith({ action: 'getEntity' }, '*');
+      expect(window.postMessage).toHaveBeenCalledWith({ action: 'getEntity' }, '/');
       expect(sendResponse).toHaveBeenCalledWith({ success: true });
     });
 

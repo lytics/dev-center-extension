@@ -1,6 +1,6 @@
 import { WebSocket, WebSocketServer } from 'ws';
 import chokidar from 'chokidar';
-import { LOCAL_RELOAD_SOCKET_PORT, LOCAL_RELOAD_SOCKET_URL } from './constant';
+import { isExtensionOrigin, LOCAL_RELOAD_SOCKET_PORT, LOCAL_RELOAD_SOCKET_URL } from './constant';
 import MessageInterpreter from './interpreter';
 import { debounce } from './utils';
 
@@ -12,14 +12,19 @@ function initReloadServer() {
 
   wss.on('listening', () => console.log(`[HRS] Server listening at ${LOCAL_RELOAD_SOCKET_URL}`));
 
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, request) => {
+    // Any website the developer has open can reach localhost; only the extension may drive reloads.
+    if (!isExtensionOrigin(request.headers.origin)) {
+      ws.close(1008, 'origin not allowed');
+      return;
+    }
     clientsThatNeedToUpdate.add(ws);
 
     ws.addEventListener('close', () => clientsThatNeedToUpdate.delete(ws));
-    ws.addEventListener('message', event => {
-      if (typeof event.data !== 'string') return;
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) return;
 
-      const message = MessageInterpreter.receive(event.data);
+      const message = MessageInterpreter.receive(data.toString());
 
       if (message.type === 'done_update') {
         ws.close();

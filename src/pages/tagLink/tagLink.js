@@ -20,36 +20,38 @@ class TagLinkInternal {
   loadedMaxChecks = 20;
 
   addListeners() {
-    window.addEventListener('message', event => {
-      if (event.source === window) {
-        switch (event.data.action) {
-          case 'getConfig':
-            this.emitLog('tag', 'get config');
-            this.getConfig();
-            break;
-          case 'getEntity':
-            this.emitLog('tag', 'get entity');
-            this.getEntity();
-            break;
-          case 'getUID':
-            this.emitLog('tag', 'get UID');
-            break;
-          case 'getExperiences':
-            this.emitLog('tag', 'get experiences');
-            break;
-          case 'getJstagStatus':
-            // The content script runs in an isolated world and cannot read window.jstag itself.
-            window.postMessage(
-              { action: 'jstagStatus', requestId: event.data.requestId, available: this.jstagExist() },
-              '*',
-            );
-            break;
-          default:
-            // this.emitLog('tag', `invalid action: ${event.data.action}`);
-            break;
-        }
+    const onMessage = event => {
+      // Only this page's own window talks to tagLink. On file:// and sandboxed pages both origins are
+      // 'null', while location.origin is not.
+      if (event.source !== window || event.origin !== window.origin) return;
+      switch (event.data.action) {
+        case 'getConfig':
+          this.emitLog('tag', 'get config');
+          this.getConfig();
+          break;
+        case 'getEntity':
+          this.emitLog('tag', 'get entity');
+          this.getEntity();
+          break;
+        case 'getUID':
+          this.emitLog('tag', 'get UID');
+          break;
+        case 'getExperiences':
+          this.emitLog('tag', 'get experiences');
+          break;
+        case 'getJstagStatus':
+          // The content script runs in an isolated world and cannot read window.jstag itself.
+          window.postMessage(
+            { action: 'jstagStatus', requestId: event.data.requestId, available: this.jstagExist() },
+            '/',
+          );
+          break;
+        default:
+          // this.emitLog('tag', `invalid action: ${event.data.action}`);
+          break;
       }
-    });
+    };
+    window.addEventListener('message', onMessage);
   }
 
   emitLog(name, payload) {
