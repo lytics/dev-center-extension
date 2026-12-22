@@ -102,9 +102,19 @@ describe('Script Injection Module', () => {
         data: { type: 'retry' },
       };
 
-      window.dispatchEvent(new MessageEvent('message', { data: retryEvent.data }));
+      window.dispatchEvent(new MessageEvent('message', { data: retryEvent.data, source: window }));
 
       expect(retriesRef.current).toBe(1);
+    });
+
+    test('should ignore retry messages that this window did not send', () => {
+      const retriesRef = { current: 0 } as React.MutableRefObject<number>;
+
+      setupRetryHandler(retriesRef, { current: false });
+
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'retry' }, source: null }));
+
+      expect(retriesRef.current).toBe(0);
     });
 
     test('should not handle non-retry messages', () => {
@@ -117,7 +127,7 @@ describe('Script Injection Module', () => {
         data: { type: 'other' },
       };
 
-      window.dispatchEvent(new MessageEvent('message', { data: nonRetryEvent.data }));
+      window.dispatchEvent(new MessageEvent('message', { data: nonRetryEvent.data, source: window }));
 
       expect(retriesRef.current).toBe(0);
     });
@@ -132,7 +142,7 @@ describe('Script Injection Module', () => {
         data: { type: 'retry' },
       };
 
-      window.dispatchEvent(new MessageEvent('message', { data: retryEvent.data }));
+      window.dispatchEvent(new MessageEvent('message', { data: retryEvent.data, source: window }));
 
       expect(document.createElement).toHaveBeenCalledWith('script');
     });
@@ -143,8 +153,8 @@ describe('Script Injection Module', () => {
 
       setupRetryHandler(retriesRef, scriptInjectedRef);
 
-      window.dispatchEvent(new MessageEvent('message', { data: { type: 'retry' } }));
-      window.dispatchEvent(new MessageEvent('message', { data: { type: 'retry' } }));
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'retry' }, source: window }));
+      window.dispatchEvent(new MessageEvent('message', { data: { type: 'retry' }, source: window }));
 
       expect(retriesRef.current).toBe(2);
     });

@@ -37,7 +37,7 @@ export const isJstagAvailable = (timeoutMs: number = JSTAG_STATUS_TIMEOUT_MS): P
     };
 
     function handleMessage(event: MessageEvent) {
-      if (event.source !== window || event.origin !== window.location.origin) return;
+      if (event.source !== window || event.origin !== window.origin) return;
       if (!isJstagStatusResponse(event.data, requestId)) return;
       finish(event.data.available);
     }

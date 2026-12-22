@@ -90,6 +90,25 @@ describe('autoDetection', () => {
       await expect(result).resolves.toBe(false);
     });
 
+    it('should accept the response on pages with an opaque origin, such as file:// and sandboxed ones', async () => {
+      vi.stubGlobal('origin', 'null');
+      vi.mocked(window.postMessage).mockImplementation(() => undefined);
+
+      const result = isJstagAvailable(500);
+      const [request] = vi.mocked(window.postMessage).mock.calls[0] as [{ requestId: string }, string];
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: { action: 'jstagStatus', requestId: request.requestId, available: true },
+          source: window,
+          origin: 'null',
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(500);
+      vi.unstubAllGlobals();
+
+      await expect(result).resolves.toBe(true);
+    });
+
     it('should ignore a matching response from another origin, and target its request at this page', async () => {
       vi.mocked(window.postMessage).mockImplementation(() => undefined);
 

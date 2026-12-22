@@ -19,8 +19,9 @@ class TagLinkInternal {
 
   addListeners() {
     const onMessage = (event: MessageEvent) => {
-      // Only this page's own window, at its own origin, talks to tagLink.
-      if (event.source !== window || event.origin !== window.location.origin) return;
+      // Only this page's own window talks to tagLink. On file:// and sandboxed pages both origins are
+      // 'null', while location.origin is not.
+      if (event.source !== window || event.origin !== window.origin) return;
       switch (event.data.action) {
         case 'getConfig':
           this.emitLog('tag', 'get config');

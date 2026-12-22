@@ -31,6 +31,7 @@ describe('tagLink', () => {
     delete testWindow.jstag;
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   test('emits config when the tag loads late and entityReady never fires (entity preload disabled)', async () => {
@@ -74,7 +75,7 @@ describe('tagLink', () => {
     await loadTagLink();
     const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
 
-    const fromPage = { source: window, origin: window.location.origin };
+    const fromPage = { source: window, origin: window.origin };
 
     window.dispatchEvent(
       new MessageEvent('message', { data: { action: 'getJstagStatus', requestId: 'req-1' }, ...fromPage }),
@@ -88,6 +89,17 @@ describe('tagLink', () => {
     expect(postMessage).toHaveBeenCalledWith({ action: 'jstagStatus', requestId: 'req-2', available: false }, '/');
   });
 
+  test('answers on pages with an opaque origin, such as file:// and sandboxed ones', async () => {
+    vi.stubGlobal('origin', 'null');
+    testWindow.jstag = { config: {}, isLoaded: true, call: vi.fn(), getid: vi.fn() };
+    await loadTagLink();
+    const postMessage = vi.spyOn(window, 'postMessage').mockImplementation(() => undefined);
+
+    const data = { action: 'getJstagStatus', requestId: 'req-1' };
+    window.dispatchEvent(new MessageEvent('message', { data, source: window, origin: 'null' }));
+    expect(postMessage).toHaveBeenCalledWith({ action: 'jstagStatus', requestId: 'req-1', available: true }, '/');
+  });
+
   test('ignores requests from another origin or another window', async () => {
     testWindow.jstag = { config: {}, isLoaded: true, call: vi.fn(), getid: vi.fn() };
     await loadTagLink();
@@ -95,7 +107,7 @@ describe('tagLink', () => {
     const data = { action: 'getJstagStatus', requestId: 'req-1' };
 
     window.dispatchEvent(new MessageEvent('message', { data, source: window, origin: 'https://evil.example' }));
-    window.dispatchEvent(new MessageEvent('message', { data, source: null, origin: window.location.origin }));
+    window.dispatchEvent(new MessageEvent('message', { data, source: null, origin: window.origin }));
     expect(postMessage).not.toHaveBeenCalled();
   });
 

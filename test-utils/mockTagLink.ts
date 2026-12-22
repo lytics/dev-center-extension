@@ -24,7 +24,7 @@ export const mockTagLinkResponder = () =>
       new MessageEvent('message', {
         data: { action: 'jstagStatus', requestId: request.requestId, available: typeof jstag?.call === 'function' },
         source: window,
-        origin: window.location.origin,
+        origin: window.origin,
       }),
     );
   });
