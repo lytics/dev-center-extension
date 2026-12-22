@@ -9,3 +9,8 @@ updates:
     directory: "/" # Location of package manifests
     schedule:
       interval: "weekly"
+    groups:
+      # The commitlint packages are released together and must stay on the same version.
+      commitlint:
+        patterns:
+          - "@commitlint/*"

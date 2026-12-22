@@ -53,9 +53,9 @@ This project uses [Volta](https://volta.sh/) to ensure consistent Node.js and Ya
 curl https://get.volta.sh | bash
 ```
 
-After installation, Volta will automatically use the correct Node.js (20.19.0) and Yarn (1.22.19) versions when you enter this project directory. No manual version switching needed!
+After installation, Volta will automatically use the correct Node.js (24.24.0) and Yarn (1.22.19) versions when you enter this project directory. No manual version switching needed!
 
-> **Note**: If you don't have Volta installed, you can still use the project, but you'll need to manually ensure you're using Node.js 20.19.0 and Yarn 1.22.19.
+> **Note**: If you don't have Volta installed, you can still use the project, but you'll need to manually ensure you're using Node.js 24.24.0 and Yarn 1.22.19.
 
 ### Quick Start
 1. Clone the repository: `git clone https://github.com/lytics/dev-center-extension.git`
